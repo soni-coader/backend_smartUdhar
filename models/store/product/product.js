@@ -9,6 +9,7 @@ const productSchema = new mongoose.Schema({
   },
   product_image: {
     type: String,
+    default: "",
   },
   quantity: {
     type: Number,

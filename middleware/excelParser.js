@@ -34,7 +34,6 @@ module.exports = async function excelParser(req, res, next) {
     // ✅ Header mapping from user-friendly to schema field names
     const headerMap = {
       "Name": "name",
-      "Product Image": "product_image",
       "Quantity": "quantity",
       "Min Quantity": "min_quantity",
       "Unit": "unit",

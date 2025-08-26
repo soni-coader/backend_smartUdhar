@@ -1,7 +1,13 @@
 const path = require("path");
 
-const Product = require(path.join(__dirname,"../../../models/store/product/product")); // Adjust path as needed
-const ProductHistory = require(path.join(__dirname,"../../../models/store/product/ProductHistory")); // Adjust path as needed
+const Product = require(path.join(
+  __dirname,
+  "../../../models/store/product/product"
+)); // Adjust path as needed
+const ProductHistory = require(path.join(
+  __dirname,
+  "../../../models/store/product/ProductHistory"
+)); // Adjust path as needed
 
 const mongoose = require("mongoose");
 const ExcelJS = require("exceljs"); // Ensure you have exceljs installed for exporting to Excel
@@ -288,13 +294,13 @@ const exportProductsToExcel = async (req, res) => {
     const store_id = req.params.store_id;
     const storeProfile_id = req.params.storeProfile_id;
     const products = await Product.find({ store_id, storeProfile_id }).lean();
-
+    // res.status(200).json({ message: products });
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Products");
 
     worksheet.columns = [
       { header: "Name", key: "name", width: 20 },
-      { header: "Product Image", key: "product_image", width: 30 },
+      // { header: "Product Image", key: "product_image", width: 30 },
       { header: "Quantity", key: "quantity", width: 10 },
       { header: "Min Quantity", key: "min_quantity", width: 15 },
       { header: "Unit", key: "unit", width: 10 },

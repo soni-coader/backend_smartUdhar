@@ -1,5 +1,4 @@
 const XLSX = require("xlsx");
-const path = require("path");
 const fs = require("fs");
 const models = require("../utils/schemaMap");
 
@@ -12,13 +11,16 @@ module.exports = async function customerExcelParser(req, res, next) {
       return res.status(400).json({ error: "Invalid schema name" });
     }
 
-    const filePath = path.join(__dirname, "..", req.file.path);
-    const fileExt = path.extname(req.file.originalname).toLowerCase();
+    // ✅ Use multer's path directly (it's already absolute)
+    const filePath = req.file.path;
+    const fileExt = req.file.originalname.split(".").pop().toLowerCase();
 
-    const allowedExtensions = [".xlsx", ".csv"];
+    const allowedExtensions = ["xlsx", "csv"];
     if (!allowedExtensions.includes(fileExt)) {
       fs.unlinkSync(filePath);
-      return res.status(400).json({ error: "Only .csv and .xlsx files are allowed" });
+      return res
+        .status(400)
+        .json({ error: "Only .csv and .xlsx files are allowed" });
     }
 
     const workbook = XLSX.readFile(filePath, { raw: true });
@@ -31,7 +33,7 @@ module.exports = async function customerExcelParser(req, res, next) {
       return res.status(400).json({ error: "Excel/CSV file is empty" });
     }
 
-    // ✅ Header mapping from Excel headers to schema keys
+    // ✅ Header mapping
     const headerMap = {
       "Name": "name",
       "Mobile": "mobile",
