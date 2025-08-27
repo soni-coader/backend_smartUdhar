@@ -7,6 +7,7 @@ require('./config/db');
 const axios = require("axios");
  
 
+// store routes
 const storeRoutes   = require('./routes/store/auth/authRoutes');
 const storeProfileRoutes   = require('./routes/store/profile/profileRoutes');// business routes
 const storeCustomerRoutes   = require('./routes/store/customer/customerRoutes');
@@ -17,6 +18,14 @@ const storeExpenseRoutes   = require('./routes/store/expense/expenseRoutes');
 const storeSettingsRoutes   = require('./routes/store/settings/settingsRoutes');
 const storegeneralSettingsRoutes   = require('./routes/store/settings/generalSettingRoutes');
 const storeInvoiceTemplateSettingsRoutes   = require('./routes/store/settings/invoiceCustomisation');
+
+// store routesend
+
+// admin routes start
+const adminAuthRoutes   = require('./routes/admin/auth/authRoutes');
+const adminDashboard   = require('./routes/admin/dashboard/dashboard');
+const adminAllStore  = require('./routes/admin/strore/store');
+// admin routes end
 
 // const userRoutes   = require('./routes/userRoutes');
 // const storeRoutes   = require('./routes/storeRoutes');
@@ -42,7 +51,7 @@ app.get("/", (req, res) => res.send("Express on Vercel"));
 
  
 
-// Load Routes
+// Load store Routes
 app.use(storeRoutes)
 app.use(storeProfileRoutes)
 app.use(storeCustomerRoutes)
@@ -53,6 +62,12 @@ app.use(storeExpenseRoutes)
 app.use(storeSettingsRoutes)
 app.use(storegeneralSettingsRoutes)
 app.use(storeInvoiceTemplateSettingsRoutes)
+
+// Load admin Routes
+app.use(adminAuthRoutes)
+app.use(adminDashboard)
+app.use(adminAllStore)
+// app.use(adminStoreRoutes)
 
 
 const PORT = process.env.PORT || 5000;
