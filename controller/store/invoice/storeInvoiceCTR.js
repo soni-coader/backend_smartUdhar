@@ -23,6 +23,14 @@ const Customer = require(path.join(
   "../../../models/store/customer/customer"
 ));
 
+const {
+  calculateGroup01,
+  savePaymentHistory,
+  PaymentHistoryGroup02,
+  PaymentReminderGroup03,
+  VenderAjustmentGroup04,
+} = require("../creditScore/creditScoreCTR");
+
 const moment = require("moment-timezone");
 const PDFDocument = require("pdfkit-table");
 
@@ -177,6 +185,36 @@ const createInvoice = async (req, res) => {
       }
     }
 
+    // ✅ 4. Generate Credit Score if paymentMode is cash
+    let currentDate = moment().tz("Asia/Kolkata").toDate();
+    if (newInvoice.paymentMode === "cash") {
+      let currentPayment = calculateGroup01(currentDate, currentDate);
+      let PurchasHistory = await PaymentHistoryGroup02(newInvoice.customerId);
+      let PaymentReminder = PaymentReminderGroup03();
+      let VendorAdjustment = VenderAjustmentGroup04();
+
+      let totalCreditScore =
+        currentPayment + PurchasHistory + PaymentReminder + VendorAdjustment;
+
+      await savePaymentHistory(
+        newInvoice._id,
+        invoiceData.customerId,
+        currentDate,
+        currentDate,
+        1,
+        currentPayment,
+        PurchasHistory,
+        PaymentReminder,
+        VendorAdjustment,
+        totalCreditScore,
+        session
+      );
+
+      // ✅ Update Customer's credit score
+      CustomerDetails.creditScore = totalCreditScore;
+      await CustomerDetails.save({ session });
+    }
+
     // ✅ Commit transaction
     await session.commitTransaction();
 
@@ -297,9 +335,8 @@ const paidMilestones = async (req, res) => {
       }
     }
 
-    // First update milestones and get updated invoice
+    // Find invoice
     const updatedInvoice = await Invoice.findById(_id);
-
     if (!updatedInvoice) {
       return res.status(404).json({
         success: false,
@@ -319,14 +356,13 @@ const paidMilestones = async (req, res) => {
       updatedInvoice.milestones.forEach((oldM, i) => {
         const newM = milestones[i];
         const oldObj = oldM.toObject ? oldM.toObject() : oldM;
-
+       
         Object.keys(oldObj).forEach((key) => {
-          if (key === "status" || key === "_id") return; // skip status and _id
+          if (key === "status" || key === "_id") return;
 
           let oldVal = oldObj[key];
           let newVal = newM[key];
 
-          // Normalize Dates for accurate comparison
           if (
             (oldVal instanceof Date ||
               new Date(oldVal).toString() !== "Invalid Date") &&
@@ -348,6 +384,7 @@ const paidMilestones = async (req, res) => {
         });
       });
     }
+ 
 
     if (mismatches.length > 0) {
       return res.status(400).json({
@@ -357,14 +394,28 @@ const paidMilestones = async (req, res) => {
       });
     }
 
-    // Update milestones in database
+    // ✅ Sequential milestone payment check
+    for (let i = 0; i < milestones.length; i++) {
+      if (milestones[i].status.toLowerCase() === "paid") {
+        // If previous milestone exists and is NOT paid, block this
+        if (i > 0 && milestones[i - 1].status.toLowerCase() !== "paid") {
+          return res.status(400).json({
+            success: false,
+            message: `Milestone ${
+              i + 1
+            } cannot be marked as paid before milestone ${i}`,
+          });
+        }
+      }
+    }
+
+    // Update milestones
     updatedInvoice.milestones = milestones;
     updatedInvoice.updatedAt = new Date();
     await updatedInvoice.save();
 
-    // Debt recovery logic
+    // ✅ Debt recovery logic
     if (updatedInvoice.paymentMode === "debt") {
-      // Only unpaid before & not counted yet
       const paidMilestones = updatedInvoice.milestones.filter(
         (m) => String(m.status).toLowerCase() === "paid" && !m.counted
       );
@@ -377,7 +428,6 @@ const paidMilestones = async (req, res) => {
         if (storeProfile) {
           const today = moment().tz("Asia/Kolkata").startOf("day");
 
-          // Reset if date changed
           if (
             !storeProfile.last_reset ||
             moment(storeProfile.last_reset).isBefore(today)
@@ -386,7 +436,6 @@ const paidMilestones = async (req, res) => {
             storeProfile.last_reset = today.toDate();
           }
 
-          // Sum up only fresh paid amounts
           const paidAmount = paidMilestones.reduce(
             (sum, m) => sum + (m.amount || 0),
             0
@@ -398,10 +447,46 @@ const paidMilestones = async (req, res) => {
           await storeProfile.save();
         }
 
-        // Mark as counted so they won't be added again
-        updatedInvoice.milestones.forEach((m) => {
+        updatedInvoice.milestones.forEach(async (m) => {
           if (String(m.status || "").toLowerCase() === "paid" && !m.counted) {
             m.counted = true;
+
+            let currentDate = moment().tz("Asia/Kolkata").toDate();
+            if (updatedInvoice.paymentMode === "debt") {
+              let currentPayment = calculateGroup01(m.dueDate, currentDate);
+              let PurchasHistory = await PaymentHistoryGroup02(
+                updatedInvoice.customerId
+              );
+              let PaymentReminder = PaymentReminderGroup03();
+              let VendorAdjustment = VenderAjustmentGroup04();
+
+              let totalCreditScore =
+                currentPayment +
+                PurchasHistory +
+                PaymentReminder +
+                VendorAdjustment;
+
+              await savePaymentHistory(
+                m._id,
+                updatedInvoice.customerId,
+                currentDate,
+                currentDate,
+                1,
+                currentPayment,
+                PurchasHistory,
+                PaymentReminder,
+                VendorAdjustment,
+                totalCreditScore,
+              
+              );
+
+             // update customer score
+              const CustomerDetails = await Customer.findById(updatedInvoice.customerId);
+              if (CustomerDetails) {
+                CustomerDetails.creditScore = totalCreditScore;
+                await CustomerDetails.save();
+              }
+            }
           }
         });
 
@@ -800,7 +885,6 @@ const dashboardExport = async (req, res) => {
   }
 };
 
-
 // ✅ Update Low Stock Alert
 const updateLowStockAlert = async (req, res) => {
   try {
@@ -841,7 +925,6 @@ const updateLowStockAlert = async (req, res) => {
   }
 };
 
-
 module.exports = {
   createInvoice,
   updateInvoice,
@@ -853,5 +936,5 @@ module.exports = {
   filterInvoices,
   exportInvoicesPDF,
   dashboardExport,
-  updateLowStockAlert
+  updateLowStockAlert,
 };

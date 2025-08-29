@@ -45,7 +45,7 @@ router.put(
   uploadAndReplaceImage,
   asyncHandler(updateStaff)
 );
-router.put(
+router.get(
   "/store-staff/findBy-id/:id",
   common.tokenmiddleware,
   asyncHandler(findStaffById)

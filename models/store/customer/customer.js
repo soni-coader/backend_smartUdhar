@@ -15,6 +15,7 @@ const customerSchema = new mongoose.Schema({
   panNumber: { type: String, default: null },
   companyName: { type: String, default: null },
   gstNumber: { type: String, default: null },
+  creditScore: { type: Number, default: 0 },
   store_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "store", 

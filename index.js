@@ -18,7 +18,7 @@ const storeExpenseRoutes   = require('./routes/store/expense/expenseRoutes');
 const storeSettingsRoutes   = require('./routes/store/settings/settingsRoutes');
 const storegeneralSettingsRoutes   = require('./routes/store/settings/generalSettingRoutes');
 const storeInvoiceTemplateSettingsRoutes   = require('./routes/store/settings/invoiceCustomisation');
-
+const storeCreditScoreRoutes   = require('./routes/store/creditScore/creditScore');
 // store routesend
 
 // admin routes start
@@ -62,7 +62,7 @@ app.use(storeExpenseRoutes)
 app.use(storeSettingsRoutes)
 app.use(storegeneralSettingsRoutes)
 app.use(storeInvoiceTemplateSettingsRoutes)
-
+app.use(storeCreditScoreRoutes)
 // Load admin Routes
 app.use(adminAuthRoutes)
 app.use(adminDashboard)
