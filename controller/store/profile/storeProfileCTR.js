@@ -163,16 +163,28 @@ const findProfileById = async (req, res) => {
 
 const findAllProfiles = async (req, res) => {
   try {
-    // :store_id/:storeProfile_id
     const store_id = req.params.store_id;
 
-    const profiles = await Profile.find({ store_id }).sort({ created_at: -1 });
+    // Get page and limit from query params, with defaults
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    // Fetch paginated profiles
+    const profiles = await Profile.find({ store_id })
+      .sort({ created_at: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    // Total count for pagination info
     const totalCount = await Profile.countDocuments({ store_id });
 
     return res.status(200).json({
       status: "success",
       message: "All profiles retrieved successfully",
       total: totalCount,
+      page,
+      totalPages: Math.ceil(totalCount / limit),
       data: profiles,
     });
   } catch (error) {
@@ -183,6 +195,7 @@ const findAllProfiles = async (req, res) => {
     });
   }
 };
+
 
 const deleteProfileById = async (req, res) => {
   try {
