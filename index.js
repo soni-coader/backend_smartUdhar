@@ -25,6 +25,7 @@ const storeCreditScoreRoutes   = require('./routes/store/creditScore/creditScore
 const adminAuthRoutes   = require('./routes/admin/auth/authRoutes');
 const adminDashboard   = require('./routes/admin/dashboard/dashboard');
 const adminAllStore  = require('./routes/admin/strore/store');
+const adminNotification  = require('./routes/admin/notifications/notifications');
 // admin routes end
 
 // const userRoutes   = require('./routes/userRoutes');
@@ -63,10 +64,12 @@ app.use(storeSettingsRoutes)
 app.use(storegeneralSettingsRoutes)
 app.use(storeInvoiceTemplateSettingsRoutes)
 app.use(storeCreditScoreRoutes)
+
 // Load admin Routes
 app.use(adminAuthRoutes)
 app.use(adminDashboard)
 app.use(adminAllStore)
+app.use(adminNotification)
 // app.use(adminStoreRoutes)
 
 

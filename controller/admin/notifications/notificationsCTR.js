@@ -1,0 +1,61 @@
+const Notification = require("../../../models/admin/notifications/notifications"); // adjust path if needed
+const moment = require("moment-timezone");
+
+// Send a notification
+exports.sendNotification = async (req, res) => {
+  try {
+    const { admin_id, title, message } = req.body;
+
+    if (!admin_id || !title || !message) {
+      return res.status(400).json({ success: false, message: "Admin ID, title, and message are required" });
+    }
+
+    const notification = new Notification({
+      admin_id,
+      title,
+      message,
+      created_at: moment().tz("Asia/Kolkata").toDate(), // ensure IST
+    });
+
+    await notification.save();
+    res.status(201).json({ success: true, message: "Notification sent successfully", data: notification });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
+// Get list of notifications
+exports.getNotifications = async (req, res) => {
+  try {
+    const notifications = await Notification.find().sort({ created_at: -1 });
+
+    // Format created_at in IST for frontend
+    const formatted = notifications.map(n => ({
+      ...n._doc,
+      created_at: moment(n.created_at).tz("Asia/Kolkata").format("YYYY-MM-DD HH:mm:ss")
+    }));
+
+    res.status(200).json({ success: true,count:formatted.length, data: formatted });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
+// Delete a notification by ID
+exports.deleteNotification = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const notification = await Notification.findByIdAndDelete(id);
+
+    if (!notification) {
+      return res.status(404).json({ success: false, message: "Notification not found" });
+    }
+
+    res.status(200).json({ success: true, message: "Notification deleted successfully" });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
