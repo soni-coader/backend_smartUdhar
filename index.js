@@ -1,31 +1,32 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+
 const bodyParser = require('body-parser');
 var cookieParser = require('cookie-parser');
 require('./config/db');
 const axios = require("axios");
- 
+
 
 // store routes
-const storeRoutes   = require('./routes/store/auth/authRoutes');
-const storeProfileRoutes   = require('./routes/store/profile/profileRoutes');// business routes
-const storeCustomerRoutes   = require('./routes/store/customer/customerRoutes');
-const storeProductRoutes   = require('./routes/store/product/productRoutes');
-const storeInvoiceRoutes   = require('./routes/store/invoice/invoiceRoute');
-const storeStaffRoutes   = require('./routes/store/staff/staffRoutes');
-const storeExpenseRoutes   = require('./routes/store/expense/expenseRoutes');
-const storeSettingsRoutes   = require('./routes/store/settings/settingsRoutes');
-const storegeneralSettingsRoutes   = require('./routes/store/settings/generalSettingRoutes');
-const storeInvoiceTemplateSettingsRoutes   = require('./routes/store/settings/invoiceCustomisation');
-const storeCreditScoreRoutes   = require('./routes/store/creditScore/creditScore');
+const storeRoutes = require('./routes/store/auth/authRoutes');
+const storeProfileRoutes = require('./routes/store/profile/profileRoutes');// business routes
+const storeCustomerRoutes = require('./routes/store/customer/customerRoutes');
+const storeProductRoutes = require('./routes/store/product/productRoutes');
+const storeInvoiceRoutes = require('./routes/store/invoice/invoiceRoute');
+const storeStaffRoutes = require('./routes/store/staff/staffRoutes');
+const storeExpenseRoutes = require('./routes/store/expense/expenseRoutes');
+const storeSettingsRoutes = require('./routes/store/settings/settingsRoutes');
+const storegeneralSettingsRoutes = require('./routes/store/settings/generalSettingRoutes');
+const storeInvoiceTemplateSettingsRoutes = require('./routes/store/settings/invoiceCustomisation');
+const storeCreditScoreRoutes = require('./routes/store/creditScore/creditScore');
 // store routesend
 
 // admin routes start
-const adminAuthRoutes   = require('./routes/admin/auth/authRoutes');
-const adminDashboard   = require('./routes/admin/dashboard/dashboard');
-const adminAllStore  = require('./routes/admin/strore/store');
-const adminNotification  = require('./routes/admin/notifications/notifications');
+const adminAuthRoutes = require('./routes/admin/auth/authRoutes');
+const adminDashboard = require('./routes/admin/dashboard/dashboard');
+const adminAllStore = require('./routes/admin/strore/store');
+const adminNotification = require('./routes/admin/notifications/notifications');
 // admin routes end
 
 // const userRoutes   = require('./routes/userRoutes');
@@ -34,7 +35,11 @@ const adminNotification  = require('./routes/admin/notifications/notifications')
 // const moment = require('moment-timezone');
 
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin: true, // reflect request origin automatically
+  credentials: true
+}));
+
 app.use(cookieParser());
 app.use(bodyParser.json());
 app.use(express.json());
@@ -50,7 +55,7 @@ app.use((err, req, res, next) => {
 
 app.get("/", (req, res) => res.send("Express on Vercel"));
 
- 
+
 
 // Load store Routes
 app.use(storeRoutes)

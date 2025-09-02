@@ -12,6 +12,8 @@ exports.tokenmiddleware = (req, res, next) => {
         return res.status(401).send('unauthorized')
     } else {
         let payload = module.exports.checktoken(token)
+
+      
         if (payload) {
             req.store_id = payload;           
         }

@@ -4,8 +4,11 @@ const moment = require("moment-timezone");
 // Send a notification
 exports.sendNotification = async (req, res) => {
   try {
-    const { admin_id, title, message } = req.body;
+    const {  title, message } = req.body;
+    const  admin_id = req.store_id;
 
+    if(admin_id == "jwt expired") return res.status(401).json({success: false, message: 'unauthorized'});
+    
     if (!admin_id || !title || !message) {
       return res.status(400).json({ success: false, message: "Admin ID, title, and message are required" });
     }

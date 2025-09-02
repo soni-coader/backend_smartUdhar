@@ -93,6 +93,7 @@ const adminLoginVerified = async (req, res) => {
       status: "success",
       message: "Login successful",
       token,
+      store_id: store._id,
     });
   } catch (error) {
     console.error(error);
