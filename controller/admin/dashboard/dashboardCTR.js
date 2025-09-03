@@ -126,7 +126,7 @@ const dashboardExport = async (req, res) => {
       // purchaseArr: purchaseArr,
       // collectionArrlength: collectionArr.length,
       // collectionArr: collectionArr,
-      // data: invoices,
+      data: invoices,
     });
   } catch (error) {
     console.error("Dashboard Export Error:", error);

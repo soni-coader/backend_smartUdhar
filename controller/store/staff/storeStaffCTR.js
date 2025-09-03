@@ -47,7 +47,7 @@ const createStaff = async (req, res) => {
 const getAllStaff = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    const { page = 1, limit = 10 } = req.body; // default: page 1, 10 items
+    const { page = 1, limit = 10 } = req.query; // default: page 1, 10 items
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
 

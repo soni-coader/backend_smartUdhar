@@ -27,6 +27,7 @@ const adminAuthRoutes = require('./routes/admin/auth/authRoutes');
 const adminDashboard = require('./routes/admin/dashboard/dashboard');
 const adminAllStore = require('./routes/admin/strore/store');
 const adminNotification = require('./routes/admin/notifications/notifications');
+const adminPlanRoutes = require('./routes/admin/plans/planRoutes');
 // admin routes end
 
 // const userRoutes   = require('./routes/userRoutes');
@@ -75,6 +76,7 @@ app.use(adminAuthRoutes)
 app.use(adminDashboard)
 app.use(adminAllStore)
 app.use(adminNotification)
+app.use(adminPlanRoutes)
 // app.use(adminStoreRoutes)
 
 
