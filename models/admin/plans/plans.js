@@ -16,18 +16,12 @@ const PlanSchema = new mongoose.Schema(
     callLimit: { type: Number, default: 0 },
     productLimit: { type: Number, default: 0 },
     invoiceLimit: { type: Number, default: 0 },
-    legalObligation: {
-      type: String,
-      enum: ["None", "Basic", "Advanced"],
-      default: "None",
-    },
+    
     supportLevel: {
       type: String,
       enum: ["Email", "Chat", "Call"],
       default: "Email",
-    },
-    customBranding: { type: Boolean, default: false },
-    extraSmsCharge: { type: Number, default: 0 },
+    }, 
 
     // Manually handle timestamps in IST
     createdAt: {

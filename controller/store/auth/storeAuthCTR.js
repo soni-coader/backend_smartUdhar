@@ -6,6 +6,7 @@ const jwt = require("jsonwebtoken");
 const jwt_secret = process.env.JWT_TOKEN_SECRET;
 
 const moment = require("moment-timezone");
+const { log } = require("console");
 
 
 // Store Registration
@@ -216,7 +217,7 @@ const storeLoginVerified = async (req, res) => {
 
 const storeProfile = async (req, res) => {
   try {
-    const store = await storeModel.findById(req.userId);
+    const store = await storeModel.findById({id:req.store_id});
     return res.status(200).json({
       status: "success",
       message: "Data fetch successful",
@@ -227,6 +228,24 @@ const storeProfile = async (req, res) => {
     return res
       .status(500)
       .json({ status: "failed", message: "Unable to get store profile" });
+  }
+};
+
+const storeProfileByNumber = async (req, res) => {
+  try {
+    const store = await storeModel.find({mobile:req.body.mobile});
+    
+    return res.status(200).json({
+      status: "success",
+      message: "Data fetch successful",
+      store,
+    });
+    
+  } catch (error) {
+    console.error(error);
+    return res
+      .status(500)
+      .json({ status: "failed", message: "Unable to get store profile1 " });
   }
 };
 
@@ -252,5 +271,6 @@ module.exports = {
   storeLoginVerified,
 
   storeProfile,
+  storeProfileByNumber,
   storeLogout,
 };

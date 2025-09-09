@@ -11,6 +11,7 @@ const {
 
 
   storeProfile,
+  storeProfileByNumber,
   storeLogout,
 } = require("../../../controller/store/auth/storeAuthCTR");
 
@@ -25,6 +26,7 @@ router.post('/store-auth/login-verify', asyncHandler(storeLoginVerified))
 
 // // Protected Routes
 router.get("/store-auth/profile", common.tokenmiddleware, asyncHandler(storeProfile));
+router.post("/store-auth/profileBy-number", common.tokenmiddleware, asyncHandler(storeProfileByNumber));
 router.post("/store-auth/logout", common.tokenmiddleware, asyncHandler(storeLogout));
 
 module.exports = router;

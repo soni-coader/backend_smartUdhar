@@ -6,6 +6,7 @@ const bodyParser = require('body-parser');
 var cookieParser = require('cookie-parser');
 require('./config/db');
 const axios = require("axios");
+const path = require("path");
 
 
 // store routes
@@ -27,6 +28,9 @@ const storeReportRoutes = require('./routes/store/reports/reports');
 const adminAuthRoutes = require('./routes/admin/auth/authRoutes');
 const adminDashboard = require('./routes/admin/dashboard/dashboard');
 const adminAllStore = require('./routes/admin/strore/store');
+const adminAllCustomer = require('./routes/admin/strore/customerRoutes');
+const adminAllProduct = require('./routes/admin/strore/productRoutes');
+
 const adminNotification = require('./routes/admin/notifications/notifications');
 const adminPlanRoutes = require('./routes/admin/plans/planRoutes');
 // admin routes end
@@ -54,6 +58,8 @@ app.use((err, req, res, next) => {
   next();
 });
 
+// expose assets folder to be accessible from browser
+app.use("/assets", express.static(path.join(__dirname, "assets")));
 
 app.get("/", (req, res) => res.send("Express on Vercel"));
 
@@ -79,6 +85,8 @@ app.use(adminDashboard)
 app.use(adminAllStore)
 app.use(adminNotification)
 app.use(adminPlanRoutes)
+app.use(adminAllCustomer)
+app.use(adminAllProduct)
 // app.use(adminStoreRoutes)
 
 
