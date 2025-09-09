@@ -71,7 +71,7 @@ const createProduct = async (req, res) => {
     });
   } catch (error) {
     console.error("Error creating product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
+    res.status(500).json({ success: false, message: "Internal Server Error", error  });
   }
 };
 
@@ -116,7 +116,7 @@ const updateProduct = async (req, res) => {
     });
   } catch (error) {
     console.error("Error updating product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
+    res.status(500).json({ success: false, message: "Internal Server Error" ,error  });
   }
 };
 
@@ -148,7 +148,7 @@ const getProductHistory = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching product history:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
+    res.status(500).json({ success: false, message: "Internal Server Error", error  });
   }
 };
 
@@ -177,7 +177,7 @@ const deleteProduct = async (req, res) => {
       .json({ success: true, message: "Product deleted", product: deleted });
   } catch (error) {
     console.error("Error deleting product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
+    res.status(500).json({ success: false, message: "Internal Server Error", error  });
   }
 };
 
@@ -204,7 +204,7 @@ const findProductById = async (req, res) => {
     res.status(200).json({ success: true, product });
   } catch (error) {
     console.error("Error finding product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
+    res.status(500).json({ success: false, message: "Internal Server Error", error  });
   }
 };
 
@@ -235,7 +235,7 @@ const getAllProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching products:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
+    res.status(500).json({ success: false, message: "Internal Server Error", error  });
   }
 };
 
@@ -272,7 +272,7 @@ const searchProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Error searching products:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
+    res.status(500).json({ success: false, message: "Internal Server Error", error  });
   }
 };
 const uploadExcelData = async (req, res) => {
@@ -325,7 +325,7 @@ const exportProductsToExcel = async (req, res) => {
     res.end();
   } catch (error) {
     console.error("Export failed:", error);
-    res.status(500).json({ message: "Failed to export products" });
+    res.status(500).json({ message: "Failed to export products", error  });
   }
 };
 
@@ -424,7 +424,7 @@ const exportProductsToPDF = async (req, res) => {
     doc.end();
   } catch (error) {
     console.error("PDF export failed:", error);
-    res.status(500).json({ message: "Failed to export products to PDF" });
+    res.status(500).json({ message: "Failed to export products to PDF", error  });
   }
 };
 

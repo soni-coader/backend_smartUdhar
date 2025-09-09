@@ -13,13 +13,14 @@ const storeRoutes = require('./routes/store/auth/authRoutes');
 const storeProfileRoutes = require('./routes/store/profile/profileRoutes');// business routes
 const storeCustomerRoutes = require('./routes/store/customer/customerRoutes');
 const storeProductRoutes = require('./routes/store/product/productRoutes');
-const storeInvoiceRoutes = require('./routes/store/invoice/invoiceRoute');
+const storeInvoiceRoutes = require('./routes/store/invoice/invoiceRoute');                         
 const storeStaffRoutes = require('./routes/store/staff/staffRoutes');
 const storeExpenseRoutes = require('./routes/store/expense/expenseRoutes');
 const storeSettingsRoutes = require('./routes/store/settings/settingsRoutes');
 const storegeneralSettingsRoutes = require('./routes/store/settings/generalSettingRoutes');
 const storeInvoiceTemplateSettingsRoutes = require('./routes/store/settings/invoiceCustomisation');
 const storeCreditScoreRoutes = require('./routes/store/creditScore/creditScore');
+const storeReportRoutes = require('./routes/store/reports/reports');
 // store routesend
 
 // admin routes start
@@ -70,6 +71,7 @@ app.use(storeSettingsRoutes)
 app.use(storegeneralSettingsRoutes)
 app.use(storeInvoiceTemplateSettingsRoutes)
 app.use(storeCreditScoreRoutes)
+app.use(storeReportRoutes)
 
 // Load admin Routes
 app.use(adminAuthRoutes)
