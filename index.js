@@ -30,6 +30,7 @@ const adminDashboard = require('./routes/admin/dashboard/dashboard');
 const adminAllStore = require('./routes/admin/strore/store');
 const adminAllCustomer = require('./routes/admin/strore/customerRoutes');
 const adminAllProduct = require('./routes/admin/strore/productRoutes');
+const adminAllStaff = require('./routes/admin/strore/staffRoutes');
 
 const adminNotification = require('./routes/admin/notifications/notifications');
 const adminPlanRoutes = require('./routes/admin/plans/planRoutes');
@@ -87,6 +88,7 @@ app.use(adminNotification)
 app.use(adminPlanRoutes)
 app.use(adminAllCustomer)
 app.use(adminAllProduct)
+app.use(adminAllStaff)
 // app.use(adminStoreRoutes)
 
 
