@@ -586,42 +586,100 @@ const deleteInvoice = async (req, res) => {
 
 //filter based on due date
 
+// const filterInvoices = async (req, res) => {
+//   try {
+//     const { filterType } = req.query; // filterType: overdue, dueSoon, paid, thisWeek
+
+//     // Get today's date in IST
+//     const today = moment().tz("Asia/Kolkata").startOf("day");
+//     const startOfWeek = moment(today).startOf("week");
+//     const endOfWeek = moment(today).endOf("week");
+//     const threeDaysFromNow = moment(today).add(6, "days").endOf("day");
+
+//     let matchCondition = {};
+
+//     switch (filterType) {
+//       case "overdue":
+//         matchCondition = {
+//           "milestones.dueDate": { $lt: today.toDate() },
+//           "milestones.status": { $ne: "Paid" },
+//         };
+//         break;
+
+//       case "dueSoon":
+//         matchCondition = {
+//           "milestones.dueDate": {
+//             $gte: today.toDate(),
+//             $lte: threeDaysFromNow.toDate(),
+//           },
+//           "milestones.status": { $ne: "Paid" },
+//         };
+//         break;
+
+//       case "paid":
+//         matchCondition = {
+//           $or: [{ "milestones.status": "Paid" }, { paymentStatus: "Paid" }],
+//         };
+//         break;
+
+//       case "thisWeek":
+//         matchCondition = {
+//           "milestones.dueDate": {
+//             $gte: startOfWeek.toDate(),
+//             $lte: endOfWeek.toDate(),
+//           },
+//         };
+//         break;
+
+//       default:
+//         return res.status(400).json({ error: "Invalid filter type" });
+//     }
+
+//     const invoices = await Invoice.find(matchCondition);
+
+//     res.status(200).json({
+//       status: "success",
+//       message: "Due Date Invoice fetched successfully",
+//       count: invoices.length,
+//       data: invoices,
+//     });
+//   } catch (error) {
+//     console.error(error);
+//     res.status(500).json({ error: "Server Error" });
+//   }
+// };
+
 const filterInvoices = async (req, res) => {
   try {
-    const { filterType } = req.query; // filterType: overdue, dueSoon, paid, thisWeek
+    const { filterType } = req.query;
 
-    // Get today's date in IST
     const today = moment().tz("Asia/Kolkata").startOf("day");
     const startOfWeek = moment(today).startOf("week");
     const endOfWeek = moment(today).endOf("week");
     const threeDaysFromNow = moment(today).add(6, "days").endOf("day");
 
     let matchCondition = {};
-
     switch (filterType) {
       case "overdue":
         matchCondition = {
           "milestones.dueDate": { $lt: today.toDate() },
-          "milestones.status": { $ne: "Paid" },
+          "milestones.status": { $not: /^Paid$/i },
         };
         break;
-
       case "dueSoon":
         matchCondition = {
           "milestones.dueDate": {
             $gte: today.toDate(),
             $lte: threeDaysFromNow.toDate(),
           },
-          "milestones.status": { $ne: "Paid" },
+          "milestones.status": { $not: /^Paid$/i },
         };
         break;
-
       case "paid":
         matchCondition = {
           $or: [{ "milestones.status": "Paid" }, { paymentStatus: "Paid" }],
         };
         break;
-
       case "thisWeek":
         matchCondition = {
           "milestones.dueDate": {
@@ -630,24 +688,67 @@ const filterInvoices = async (req, res) => {
           },
         };
         break;
-
       default:
-        return res.status(400).json({ error: "Invalid filter type" });
+        matchCondition = {};
     }
 
-    const invoices = await Invoice.find(matchCondition);
+    const invoices = await Invoice.find(matchCondition).lean();
+
+    // Prepare rows from JSON
+    const tableRows = [];
+
+    invoices.forEach((invoice) => {
+      const milestones = invoice.milestones || [];
+
+      for (let index = 0; index < milestones.length; index++) {
+        const milestone = milestones[index];
+        const nextMilestone = milestones[index + 1] || null;
+
+        // Skip paid milestones
+        if (milestone.status && milestone.status.toLowerCase() === "paid") {
+          continue;
+        }
+
+        // Push only the first unpaid milestone
+        tableRows.push({
+          invoiceId: invoice._id, // <-- Added invoice id
+          customerName: invoice.name || "-",
+          mobileNumber: invoice.phone || "-",
+          pendingAmount: milestone.amount || 0,
+          dueDate: milestone.dueDate
+            ? moment(milestone.dueDate).format("DD MMM YYYY")
+            : "-",
+          nextMilestone: nextMilestone
+            ? {
+                amount: nextMilestone.amount,
+                dueDate: moment(nextMilestone.dueDate).format("DD MMM"),
+              }
+            : null,
+          status:
+            milestone.status?.toLowerCase() === "paid"
+              ? "Paid"
+              : filterType
+              ? filterType.charAt(0).toUpperCase() +
+                filterType.slice(1).toLowerCase()
+              : "All",
+        });
+
+        break; // stop after first unpaid milestone
+      }
+    });
 
     res.status(200).json({
-      status: "success",
-      message: "Due Date Invoice fetched successfully",
-      count: invoices.length,
-      data: invoices,
+      success: true,
+      filterType: filterType || "all",
+      invoices: tableRows,
     });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Server Error" });
+    res.status(500).json({ error: "Failed to export invoices data" });
   }
 };
+
+
 
 const exportInvoicesPDF = async (req, res) => {
   try {

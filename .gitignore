@@ -2,6 +2,7 @@ node_modules
 
 
 .env
+assets
 assets/uploadCustomerExcel
 assets/uploadProductExcel
 assets/uploadProfile
