@@ -4,6 +4,7 @@ const asyncHandler = require("../../../middleware/async");
 const common = require("../../../helper/common");
 const exportToExcel = require("../../../middleware/expense/exportExcel");
 const exportToPDF = require("../../../middleware/expense/exportPDF");
+const uploadExcel = require("../../../middleware/expense/uploadExcelImage");
 
 const {
   createExpense,
@@ -20,6 +21,7 @@ const {
 router.post(
   "/store-expense/create",
   common.tokenmiddleware,
+  uploadExcel.single("expenseImage"),
   asyncHandler(createExpense)
 );
 router.get(
@@ -30,6 +32,7 @@ router.get(
 router.put(
   "/store-expense/update/:id",
   common.tokenmiddleware,
+  uploadExcel.single("expenseImage"),
   asyncHandler(updateExpense)
 );
 router.delete(

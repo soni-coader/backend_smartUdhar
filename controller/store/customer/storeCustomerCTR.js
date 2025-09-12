@@ -287,25 +287,31 @@ const exportCustomersToExcel = async (req, res) => {
 const searchCustomer = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    const { name } = req.body;
+    const { name, mobile } = req.query;
 
-    if (!name || typeof name !== "string" || !name.trim()) {
+    if ((!name || !name.trim()) && (!mobile || !mobile.trim())) {
       return res.status(400).json({
         success: false,
-        message: "Name is required for search",
+        message: "Either name or mobile is required for search",
       });
     }
 
-    const words = name.trim().split(/\s+/);
-    const regexConditions = words.map((word) => ({
-      name: { $regex: word, $options: "i" },
-    }));
+    let query = { store_id, storeProfile_id };
 
-    const customers = await Customer.find({
-      store_id,
-      storeProfile_id,
-      $and: regexConditions,
-    });
+    if (name && name.trim()) {
+      const words = name.trim().split(/\s+/);
+      const regexConditions = words.map((word) => ({
+        name: { $regex: word, $options: "i" },
+      }));
+      query.$and = regexConditions;
+    }
+
+    if (mobile && mobile.trim()) {
+      // exact match OR partial match
+      query.mobile = { $regex: mobile.trim(), $options: "i" };
+    }
+
+    const customers = await Customer.find(query);
 
     if (!customers.length) {
       return res.status(404).json({
@@ -323,6 +329,7 @@ const searchCustomer = async (req, res) => {
     });
   }
 };
+
 
 module.exports = {
   createCustomer,

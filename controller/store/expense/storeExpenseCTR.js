@@ -5,39 +5,47 @@ const mongoose = require("mongoose");
 
 // Create a new expense
 const createExpense = async (req, res) => {
-  const {
-    date,
-    expenseCategory,
-    itemName,
-    amount,
-    vendorName,
-    gstApplicable,
-    paymentMode,
-    notesOrBill,
-    expenseImage,
-    store_id,
-    storeProfile_id
-  } = req.body;
+  try {
+    const {
+      date,
+      expenseCategory,
+      itemName,
+      amount,
+      vendorName,
+      gstApplicable,
+      paymentMode,
+      notesOrBill,
+      store_id,
+      storeProfile_id,
+    } = req.body;
 
-  const newExpense = new Expense({
-    date,
-    expenseCategory,
-    itemName,
-    amount,
-    vendorName,
-    gstApplicable,
-    paymentMode,
-    notesOrBill,
-    expenseImage,
-    store_id,
-    storeProfile_id,
-    createdAt: moment.tz("Asia/Kolkata").toDate(),
-    updatedAt: moment.tz("Asia/Kolkata").toDate()
-  });
+    // Uploaded image path
+    const expenseImage = req.file ? req.file.filename : null;
 
-  await newExpense.save();
-  res.status(201).json({ success: true, data: newExpense });
+    const newExpense = new Expense({
+      date,
+      expenseCategory,
+      itemName,
+      amount,
+      vendorName,
+      gstApplicable,
+      paymentMode,
+      notesOrBill,
+      expenseImage,
+      store_id,
+      storeProfile_id,
+      createdAt: moment.tz("Asia/Kolkata").toDate(),
+      updatedAt: moment.tz("Asia/Kolkata").toDate(),
+    });
+
+    await newExpense.save();
+
+    res.status(201).json({ success: true, data: newExpense });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };
+
 
 // Get all expenses for a store and profile
 const getAllExpenses = async (req, res) => {
@@ -53,22 +61,54 @@ const getAllExpenses = async (req, res) => {
 
 // Update an expense
 const updateExpense = async (req, res) => {
-  const _id = req.params.id;
-  const updateData = req.body;
+  try {
+    const { id } = req.params; // from route param
 
-  updateData.updatedAt = moment.tz("Asia/Kolkata").toDate();
+    const {
+      date,
+      expenseCategory,
+      itemName,
+      amount,
+      vendorName,
+      gstApplicable,
+      paymentMode,
+      notesOrBill,
+      store_id,
+      storeProfile_id,
+    } = req.body;
 
-  const updated = await Expense.findByIdAndUpdate(_id, updateData, {
-    new: true,
-    runValidators: true
-  });
+    // If new file uploaded, update with new file, otherwise keep old
+    const expenseImage = req.file ? req.file.filename : undefined;
 
-  if (!updated) {
-    return res.status(404).json({ success: false, message: "Expense not found" });
+    const updatedExpense = await Expense.findByIdAndUpdate(
+      id,
+      {
+        date,
+        expenseCategory,
+        itemName,
+        amount,
+        vendorName,
+        gstApplicable,
+        paymentMode,
+        notesOrBill,
+        store_id,
+        storeProfile_id,
+        ...(expenseImage && { expenseImage }), // only update if file uploaded
+        updatedAt: moment.tz("Asia/Kolkata").toDate(),
+      },
+      { new: true } // return updated doc
+    );
+
+    if (!updatedExpense) {
+      return res.status(404).json({ success: false, message: "Expense not found" });
+    }
+
+    res.status(200).json({ success: true, data: updatedExpense });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
-
-  res.status(200).json({ success: true, data: updated });
 };
+
 
 // Delete an expense
 const deleteExpense = async (req, res) => {

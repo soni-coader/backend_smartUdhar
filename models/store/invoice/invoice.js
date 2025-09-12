@@ -23,7 +23,7 @@ const milestoneSchema = new mongoose.Schema({
 
 const invoiceSchema = new mongoose.Schema({
   invoiceId: { type: String, unique: true }, // INV-00001 etc.
-  customerId: { type: mongoose.Schema.Types.ObjectId, ref: "Customer", required: true },
+  customerId: { type: mongoose.Schema.Types.ObjectId, ref: "customer", required: true },
   name: { type: String, required: true },
   phone: String,
   balance: { type: Number, default: 0 },
@@ -51,8 +51,8 @@ const invoiceSchema = new mongoose.Schema({
 
   total: { type: Number, default: 0 },
 
-  store_id: { type: mongoose.Schema.Types.ObjectId, ref: "Store", required: true },
-  storeProfile_id: { type: mongoose.Schema.Types.ObjectId, ref: "StoreProfile", required: true },
+  store_id: { type: mongoose.Schema.Types.ObjectId, ref: "store", required: true },
+  storeProfile_id: { type: mongoose.Schema.Types.ObjectId, ref: "storeProfile", required: true },
 
 }, {
   timestamps: { currentTime: () => moment().tz("Asia/Kolkata").toDate() }
