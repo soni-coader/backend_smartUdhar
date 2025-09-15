@@ -874,6 +874,7 @@ const exportInvoicesPDF = async (req, res) => {
   }
 };
 
+
 // Dashboard Export
 const dashboardExport = async (req, res) => {
   try {
@@ -940,6 +941,19 @@ const dashboardExport = async (req, res) => {
             pendingSum += milestone.amount || 0;
             checkPaid = false;
           }
+          if (milestone.status && milestone.status.toLowerCase() !== "paid") {
+            collectionArr.push({
+              ClientName: invoice.name || "Unknown",
+              collectionDueDate: milestone.dueDate
+                ? moment(milestone.dueDate).format("DD MMM YYYY")
+                : "N/A",
+              collectionTotalAmount: milestone.amount || 0,
+              clientPhone: invoice.phone || "N/A",
+              collectionType: "collection",
+              status: milestone.status ? milestone.status : "N/A",
+              id: invoice._id,
+            });
+          }
         });
       }
 
@@ -950,22 +964,6 @@ const dashboardExport = async (req, res) => {
         purchaseInvoiceNumber: invoice.invoiceId,
         purchaseStatus: checkPaid ? "Paid" : "Pending",
       });
-      if (
-        invoice.paymentStatus &&
-        invoice.paymentStatus.toLowerCase() !== "paid"
-      ) {
-        collectionArr.push({
-          ClientName: invoice.name || "Unknown",
-          collectionDueDate: invoice.milestones.dueDate
-            ? moment(invoice.milestones.dueDate).format("DD MMM YYYY")
-            : "N/A",
-          collectionTotalAmount: invoice.total || 0,
-          clientPhone: invoice.phone || "N/A",
-          collectionType: "collection",
-          status: invoice.milestones.status ? invoice.milestones.status : "N/A",
-          id: invoice._id,
-        });
-      }
     });
     res.status(200).json({
       status: "success",
