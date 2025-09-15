@@ -163,8 +163,8 @@ const findCustomerById = async (req, res) => {
 
 const getAllCustomers = async (req, res) => {
   try {
-        const page = parseInt(req.body?.page) || 1;
-    const limit = parseInt(req.body?.limit) || 10; // Defaults: page 1, limit 10
+        const page = parseInt(req.query?.page) || 1;
+    const limit = parseInt(req.query?.limit) || 10; // Defaults: page 1, limit 10
     const store_id = req.params.store_id;
     const storeProfile_id = req.params.storeProfile_id;
 

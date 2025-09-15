@@ -40,6 +40,23 @@ exports.findInvoiceTemplateSettingsById = async (req, res) => {
   }
 };
 
+exports.findInvoiceTemplateSettingsByAll = async (req, res) => {
+  try {
+    const { store_id, storeProfile_id } = req.params;
+    console.log(store_id, storeProfile_id);
+    const data = await InvoiceTemplateSettings.find({ store_id, storeProfile_id });
+    
+    if (!data) {
+      return res.status(404).json({ success: false, message: "Not found" });
+    }
+    res.json({ success: true, data });
+  }
+  catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+
 // ✅ Delete
 exports.deleteInvoiceTemplateSettingsById = async (req, res) => {
   try {

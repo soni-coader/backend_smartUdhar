@@ -8,6 +8,7 @@ const {
   findBankDetailById,  
   updateBankDetail,
   deleteBankDetailById,
+  findBankDetailByAll
 } = require("../../../controller/store/settings/settingsCTR");
 
 /* GET base route */
@@ -27,6 +28,13 @@ router.get(
   "/payment-setup/findBy-id/:id",
   common.tokenmiddleware,
   asyncHandler(findBankDetailById)
+);
+
+// ✅ Get Payment Setup by All
+router.get(
+  "/payment-setup/find-all/:store_id/:storeProfile_id",
+  common.tokenmiddleware,
+  asyncHandler(findBankDetailByAll)
 );
 
  

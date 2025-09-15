@@ -25,8 +25,8 @@ const InvoiceTemplateSettingsSchema = new mongoose.Schema(
       trim: true,      
     }, 
 
-    storeId: { type: mongoose.Schema.Types.ObjectId, ref: "store", required: true },
-    storeProfileId: { type: mongoose.Schema.Types.ObjectId, ref: "storeProfile", required: true },
+    store_id: { type: mongoose.Schema.Types.ObjectId, ref: "store", required: true },
+    storeProfile_id: { type: mongoose.Schema.Types.ObjectId, ref: "storeProfile", required: true },
   },
   { timestamps: true }
 );

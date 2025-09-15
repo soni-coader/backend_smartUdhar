@@ -40,6 +40,22 @@ exports.findGeneralSettingsById = async (req, res) => {
   }
 };
 
+exports.findGeneralAllSettings = async (req, res) => {
+  try {
+    const { store_id, storeProfile_id } = req.params;
+    const data = await GeneralSettings.find({ store_id, storeProfile_id });
+    if (!data) {
+      return res.status(404).json({ success: false, message: "Not found" });
+    }
+
+    res.json({ success: true, data });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+ 
+
 // ✅ Delete
 exports.deleteGeneralSettingsById = async (req, res) => {
   try {

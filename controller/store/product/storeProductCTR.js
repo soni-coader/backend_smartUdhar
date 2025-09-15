@@ -12,6 +12,7 @@ const ProductHistory = require(path.join(
 const mongoose = require("mongoose");
 const ExcelJS = require("exceljs"); // Ensure you have exceljs installed for exporting to Excel
 const PDFDocument = require("pdfkit");
+const moment = require("moment-timezone");
 
 // Create Product
 const createProduct = async (req, res) => {
@@ -71,7 +72,7 @@ const createProduct = async (req, res) => {
     });
   } catch (error) {
     console.error("Error creating product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error  });
+    res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -116,7 +117,7 @@ const updateProduct = async (req, res) => {
     });
   } catch (error) {
     console.error("Error updating product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" ,error  });
+    res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -148,7 +149,7 @@ const getProductHistory = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching product history:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error  });
+    res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -177,7 +178,7 @@ const deleteProduct = async (req, res) => {
       .json({ success: true, message: "Product deleted", product: deleted });
   } catch (error) {
     console.error("Error deleting product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error  });
+    res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -204,7 +205,7 @@ const findProductById = async (req, res) => {
     res.status(200).json({ success: true, product });
   } catch (error) {
     console.error("Error finding product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error  });
+    res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -214,8 +215,8 @@ const getAllProducts = async (req, res) => {
     const { store_id, storeProfile_id } = req.params;
 
     // Support both query string and body, fallback to defaults
-    const page = parseInt(req.body?.page) || 1;
-    const limit = parseInt(req.body?.limit) || 10;
+    const page = parseInt(req.query?.page) || 1;
+    const limit = parseInt(req.query?.limit) || 10;
     const skip = (page - 1) * limit;
 
     const [products, total] = await Promise.all([
@@ -235,13 +236,13 @@ const getAllProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching products:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error  });
+    res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
 
 const searchProducts = async (req, res) => {
   try {
-    const { store_id, storeProfile_id, name, category } = req.body;
+    const { store_id, storeProfile_id, name, category } = req.query;
 
     if (!store_id || !storeProfile_id) {
       return res.status(400).json({
@@ -272,9 +273,10 @@ const searchProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Error searching products:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error  });
+    res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
+
 const uploadExcelData = async (req, res) => {
   try {
     const inserted = await req.Model.insertMany(req.excelData);
@@ -291,16 +293,32 @@ const uploadExcelData = async (req, res) => {
 
 const exportProductsToExcel = async (req, res) => {
   try {
-    const store_id = req.params.store_id;
-    const storeProfile_id = req.params.storeProfile_id;
-    const products = await Product.find({ store_id, storeProfile_id }).lean();
-    // res.status(200).json({ message: products });
+    const { store_id, storeProfile_id } = req.params;
+    const { month, year } = req.query; // pass month & year as query params
+
+    let filter = { store_id, storeProfile_id };
+
+    if (month && year) {
+      // Calculate start and end date of that month in IST
+      const startDate = moment.tz({ year, month: month - 1 }, "Asia/Kolkata").startOf("month").toDate();
+      const endDate = moment.tz({ year, month: month - 1 }, "Asia/Kolkata").endOf("month").toDate();
+
+      filter.created_at = { $gte: startDate, $lte: endDate };
+    } else if (year && !month) {
+      // Filter by whole year
+      const startDate = moment.tz({ year }, "Asia/Kolkata").startOf("year").toDate();
+      const endDate = moment.tz({ year }, "Asia/Kolkata").endOf("year").toDate();
+
+      filter.created_at = { $gte: startDate, $lte: endDate };
+    }
+
+    const products = await Product.find(filter).lean();
+
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Products");
 
     worksheet.columns = [
       { header: "Name", key: "name", width: 20 },
-      // { header: "Product Image", key: "product_image", width: 30 },
       { header: "Quantity", key: "quantity", width: 10 },
       { header: "Min Quantity", key: "min_quantity", width: 15 },
       { header: "Unit", key: "unit", width: 10 },
@@ -311,9 +329,16 @@ const exportProductsToExcel = async (req, res) => {
       { header: "Tax", key: "tax", width: 10 },
       { header: "Price Type", key: "price_type", width: 15 },
       { header: "Product Type", key: "product_type", width: 15 },
+      { header: "Created At", key: "created_at", width: 20 },
     ];
 
-    worksheet.addRows(products);
+    // Format created_at before adding rows
+    const formattedProducts = products.map((p) => ({
+      ...p,
+      created_at: moment(p.created_at).tz("Asia/Kolkata").format("DD-MM-YYYY HH:mm"),
+    }));
+
+    worksheet.addRows(formattedProducts);
 
     res.setHeader(
       "Content-Type",
@@ -325,15 +350,33 @@ const exportProductsToExcel = async (req, res) => {
     res.end();
   } catch (error) {
     console.error("Export failed:", error);
-    res.status(500).json({ message: "Failed to export products", error  });
+    res.status(500).json({ message: "Failed to export products", error });
   }
 };
 
+
 const exportProductsToPDF = async (req, res) => {
   try {
-    const store_id = req.params.store_id;
-    const storeProfile_id = req.params.storeProfile_id;
-    const products = await Product.find({ store_id, storeProfile_id }).lean();
+    const { store_id, storeProfile_id } = req.params;
+    const { month, year } = req.query; // pass month & year as query params
+
+    let filter = { store_id, storeProfile_id };
+
+    if (month && year) {
+      // Calculate start and end date of that month in IST
+      const startDate = moment.tz({ year, month: month - 1 }, "Asia/Kolkata").startOf("month").toDate();
+      const endDate = moment.tz({ year, month: month - 1 }, "Asia/Kolkata").endOf("month").toDate();
+
+      filter.created_at = { $gte: startDate, $lte: endDate };
+    } else if (year && !month) {
+      // Filter by whole year
+      const startDate = moment.tz({ year }, "Asia/Kolkata").startOf("year").toDate();
+      const endDate = moment.tz({ year }, "Asia/Kolkata").endOf("year").toDate();
+
+      filter.created_at = { $gte: startDate, $lte: endDate };
+    }
+
+    const products = await Product.find(filter).lean();
 
     const doc = new PDFDocument({
       margin: 30,
@@ -424,7 +467,7 @@ const exportProductsToPDF = async (req, res) => {
     doc.end();
   } catch (error) {
     console.error("PDF export failed:", error);
-    res.status(500).json({ message: "Failed to export products to PDF", error  });
+    res.status(500).json({ message: "Failed to export products to PDF", error });
   }
 };
 

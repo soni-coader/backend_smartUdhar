@@ -8,6 +8,7 @@ const {
   updateGeneralSettings,
   findGeneralSettingsById,
   deleteGeneralSettingsById,
+  findGeneralAllSettings
 } = require("../../../controller/store//settings/generalSettingCTR");
 
 /* GET base route */
@@ -41,6 +42,13 @@ router.put(
   "/general-settings/update/:id",
   common.tokenmiddleware,
   asyncHandler(updateGeneralSettings)
+);
+
+// ✅ Update General Settings
+router.get(
+  "/general-settings/find-all/:store_id/:storeProfile_id",
+  common.tokenmiddleware,
+  asyncHandler(findGeneralAllSettings)
 );
 
 module.exports = router;

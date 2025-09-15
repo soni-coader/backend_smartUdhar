@@ -8,6 +8,7 @@ const {
   updateInvoiceTemplateSettings,
   findInvoiceTemplateSettingsById, 
   deleteInvoiceTemplateSettingsById,
+  findInvoiceTemplateSettingsByAll
 } = require("../../../controller/store/settings/invoiceCustomisation");
 
 /* Base test route */
@@ -27,6 +28,13 @@ router.get(
   "/invoice-template-settings/findBy-id/:id",
   common.tokenmiddleware,
   asyncHandler(findInvoiceTemplateSettingsById)
+);
+
+// ✅ Get by All
+router.get(
+  "/invoice-template-settings/find-all/:store_id/:storeProfile_id",
+  common.tokenmiddleware,
+  asyncHandler(findInvoiceTemplateSettingsByAll)
 );
 
  

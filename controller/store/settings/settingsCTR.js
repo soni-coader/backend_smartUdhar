@@ -1,13 +1,13 @@
 // controller/store/storeBankDetailCTR.js
 const path = require("path");
-const StoreBankDetail = require(path.join(__dirname,"../../../models/store/settings/settings"));
+const StoreBankDetail = require(path.join(__dirname, "../../../models/store/settings/settings"));
 
 // Create Bank Detail
 const createBankDetail = async (req, res) => {
   try {
-    const bankDetail = new StoreBankDetail(req.body); 
-    
-    if(!bankDetail.store_id || !bankDetail.storeProfile_id) {
+    const bankDetail = new StoreBankDetail(req.body);
+
+    if (!bankDetail.store_id || !bankDetail.storeProfile_id) {
       return res.status(400).json({
         status: "error",
         message: "Store ID and Store Profile ID are required",
@@ -52,7 +52,29 @@ const findBankDetailById = async (req, res) => {
   }
 };
 
- 
+const findBankDetailByAll = async (req, res) => {
+  try {
+    const { store_id, storeProfile_id } = req.params;
+    
+    const bankDetails = await StoreBankDetail.find({ store_id, storeProfile_id });
+
+    if (!bankDetails || bankDetails.length === 0) {
+      return res.status(404).json({
+        status: "error",
+        message: "No bank details found for the given Store ID and Store Profile ID",
+      });
+    }
+    res.status(200).json({
+      status: "success",
+      data: bankDetails,
+    });
+  } catch (error) {
+    res.status(400).json({
+      status: "error",
+      message: error.message,
+    });
+  }
+};
 
 // Update Bank Detail by ID
 const updateBankDetail = async (req, res) => {
@@ -109,7 +131,8 @@ const deleteBankDetailById = async (req, res) => {
 
 module.exports = {
   createBankDetail,
-  findBankDetailById,  
+  findBankDetailById,
   updateBankDetail,
   deleteBankDetailById,
+  findBankDetailByAll
 };
