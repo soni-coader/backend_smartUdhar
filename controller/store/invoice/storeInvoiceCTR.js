@@ -228,7 +228,7 @@ const createInvoice = async (req, res) => {
     console.error("Create Invoice Error:", error);
     return res.status(500).json({
       status: "error",
-      message: "Internal Server Error",
+      message: "Internal Server Error : " + error.message,
     });
   } finally {
     session.endSession();

@@ -3,9 +3,25 @@ const Invoice = require("../../../models/store/invoice/invoice");
 
 const getAllInvoices = async (req, res) => {
   try {
-    const total = await Invoice.countDocuments();
+     // Default to page 1 and limit 10 if not provided
+    const { store_id, storeProfile_id } = req.params;
 
-    const invoices = await Invoice.find()
+    
+    // Default to page 1 and limit 10 if not provided
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+    
+    // ✅ Build filter dynamically
+    const filter = {};
+    if (store_id) filter.store_id = store_id;
+    if (storeProfile_id) filter.storeProfile_id = storeProfile_id;
+    
+    const total = await Invoice.countDocuments(filter);
+    const invoices = await Invoice.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
       .populate("customerId", "name phone")          // fetch customer details
       .populate("store_id", "mobile")                // fetch store mobile
       .populate("storeProfile_id", "businessName");  // fetch businessName
@@ -71,5 +87,7 @@ const getAllInvoices = async (req, res) => {
     });
   }
 };
+
+
 
 module.exports = { getAllInvoices };

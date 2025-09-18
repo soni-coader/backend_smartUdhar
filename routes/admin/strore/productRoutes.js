@@ -10,5 +10,6 @@ const {
 
 // Dashboard 
 router.get("/admin/product-list", common.tokenmiddleware, asyncHandler(getAllProducts));
+router.get("/admin/product-list/:store_id/:storeProfile_id", common.tokenmiddleware, asyncHandler(getAllProducts));
 
 module.exports = router;

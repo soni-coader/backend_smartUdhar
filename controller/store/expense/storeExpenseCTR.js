@@ -47,16 +47,35 @@ const createExpense = async (req, res) => {
 };
 
 
-// Get all expenses for a store and profile
+// Get all expenses for a store and profile with pagination
 const getAllExpenses = async (req, res) => {
-  const { store_id, storeProfile_id } = req.params;
+  try {
+    const { store_id, storeProfile_id } = req.params;
+    const { page = 1, limit = 10 } = req.query; // default page=1, limit=10
 
-  const expenses = await Expense.find({
-    store_id,
-    storeProfile_id
-  }).sort({ date: -1 });
+    const skip = (page - 1) * limit;
 
-  res.status(200).json({ success: true,total:expenses.length, data: expenses });
+    // Fetch paginated expenses
+    const expenses = await Expense.find({ store_id, storeProfile_id })
+      .sort({ date: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+
+    // Count total documents
+    const total = await Expense.countDocuments({ store_id, storeProfile_id });
+
+    res.status(200).json({
+      success: true,
+      total,
+      page: parseInt(page),
+      limit: parseInt(limit),
+      totalPages: Math.ceil(total / limit),
+      data: expenses,
+    });
+  } catch (error) {
+    console.error("Error fetching expenses:", error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
 };
 
 // Update an expense

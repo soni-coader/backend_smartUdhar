@@ -10,5 +10,6 @@ const {
 
 // Dashboard 
 router.get("/admin/invoice-list", common.tokenmiddleware, asyncHandler(getAllInvoices));
+router.get("/admin/invoice-list/:store_id/:storeProfile_id", common.tokenmiddleware, asyncHandler(getAllInvoices));
 
 module.exports = router;
