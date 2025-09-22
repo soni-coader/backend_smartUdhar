@@ -5,6 +5,7 @@ const XLSX = require("xlsx");
 const moment = require("moment-timezone");
 
 const createCustomer = async (req, res) => {
+  const imagePath = req.file ? `${req.file.filename}` : "";
   try {
     const {
       name,
@@ -18,8 +19,10 @@ const createCustomer = async (req, res) => {
       panNumber,
       companyName,
       gstNumber,
+      
       store_id,
       storeProfile_id,
+      
     } = req.body;
 
     // Basic validation (optional)
@@ -55,6 +58,7 @@ const createCustomer = async (req, res) => {
       panNumber,
       companyName,
       gstNumber,
+      image: imagePath,
       store_id, // Ensure this is a valid ObjectId reference to the store
       // customId will be generated automatically by the pre-save hook
       storeProfile_id,

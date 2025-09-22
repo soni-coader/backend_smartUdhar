@@ -4,24 +4,31 @@ const moment = require("moment-timezone");
 // Send a notification
 exports.sendNotification = async (req, res) => {
   try {
-    const {  title, message } = req.body;
-    const  admin_id = req.store_id;
+    const { title, message, type } = req.body; // 👈 added type
+    const admin_id = req.store_id;
 
-    if(admin_id == "jwt expired") return res.status(401).json({success: false, message: 'unauthorized'});
-    
+    if (admin_id == "jwt expired") {
+      return res.status(401).json({ success: false, message: "unauthorized" });
+    }
+
     if (!admin_id || !title || !message) {
-      return res.status(400).json({ success: false, message: "Admin ID, title, and message are required" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Admin ID, title, and message are required" });
     }
 
     const notification = new Notification({
       admin_id,
       title,
       message,
+      type: type || "System", // 👈 default fallback if frontend doesn’t send
       created_at: moment().tz("Asia/Kolkata").toDate(), // ensure IST
     });
 
     await notification.save();
-    res.status(201).json({ success: true, message: "Notification sent successfully", data: notification });
+    res
+      .status(201)
+      .json({ success: true, message: "Notification sent successfully", data: notification });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: "Server Error" });
@@ -34,12 +41,13 @@ exports.getNotifications = async (req, res) => {
     const notifications = await Notification.find().sort({ created_at: -1 });
 
     // Format created_at in IST for frontend
-    const formatted = notifications.map(n => ({
+    const formatted = notifications.map((n) => ({
       ...n._doc,
-      created_at: moment(n.created_at).tz("Asia/Kolkata").format("YYYY-MM-DD HH:mm:ss")
+      created_at: moment(n.created_at).tz("Asia/Kolkata").format("YYYY-MM-DD HH:mm:ss"),
+      type: n.type || "System", // 👈 ensure type always returned
     }));
 
-    res.status(200).json({ success: true,count:formatted.length, data: formatted });
+    res.status(200).json({ success: true, count: formatted.length, data: formatted });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: "Server Error" });

@@ -16,21 +16,22 @@ const customerSchema = new mongoose.Schema({
   companyName: { type: String, default: null },
   gstNumber: { type: String, default: null },
   creditScore: { type: Number, default: 0 },
+  image: { type: String, default: "" },
   store_id: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "store", 
-      required: true,
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "store",
+    required: true,
   },
   storeProfile_id: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "storeProfile", 
-      required: true,
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "storeProfile",
+    required: true,
   },
   createdAt: {
     type: Date,
     default: () => moment().tz("Asia/Kolkata").toDate(), // Set to Indian Standard Time
   },
-   updatedAt: {
+  updatedAt: {
     type: Date,
     default: () => moment().tz("Asia/Kolkata").toDate(),
   },
