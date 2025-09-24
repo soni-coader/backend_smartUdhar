@@ -119,6 +119,47 @@ const adminProfile = async (req, res) => {
   }
 };
 
+const adminUpdateProfile = async (req, res) => {
+  try {
+    const { name, mobile, roles } = req.body;
+
+    if (!name && !mobile && !roles && !req.file) {
+      return res.status(400).json({
+        status: "failed",
+        message: "At least one field (name, mobile, roles, image) is required to update",
+      });
+    }
+
+    const store = await storeModel.findById(req.store_id);
+    if (!store) {
+      return res.status(404).json({
+        status: "failed",
+        message: "Store not found",
+      });
+    }
+
+    if (name) store.name = name;
+    if (mobile) store.mobile = mobile;
+    if (roles) store.roles = roles;
+    if (req.file) {
+      // Save relative path
+      store.img_url = `${req.file.filename}`;
+    }
+
+    await store.save();
+
+    return res.status(200).json({
+      status: "success",
+      message: "Profile updated successfully",
+      store,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ status: "failed", message: "Unable to update profile" });
+  }
+};
+
+
 // Store Logout, to logout clear token at client side
 const adminLogout = async (req, res) => {
   try {
@@ -139,4 +180,5 @@ module.exports = {
   adminLoginVerified,
   adminProfile,
   adminLogout,
+  adminUpdateProfile
 };

@@ -8,7 +8,7 @@ const PlanSchema = new mongoose.Schema(
     price: { type: Number, required: true },
     billingCycle: {
       type: String,
-      enum: ["Monthly", "Yearly"],
+      enum: ["Monthly", "Yearly","Weekly"],
       default: "Monthly",
     },
     smsLimit: { type: Number, default: 0 },
