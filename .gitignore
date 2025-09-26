@@ -1,10 +1,12 @@
-node_modulesnode_modules 
+node_modules 
 
 
 .env
-assets/uploadCustomerExcel
-assets/uploadProductExcel
-assets/uploadProfile
-assets/uploadProfileImage
-assets/uploadsProduct
-assets/uploadStaffImage
+# Ignore everything inside assets
+assets/*
+
+# But keep folders
+!assets/*/
+
+# And keep .gitkeep files
+!assets/*/.gitkeep

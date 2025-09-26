@@ -219,12 +219,29 @@ const getAllProducts = async (req, res) => {
     const limit = parseInt(req.query?.limit) || 10;
     const skip = (page - 1) * limit;
 
+    // Build filter
+    const filter = { store_id, storeProfile_id };
+
+    // Optional date range filter
+    if (req.query.startDate || req.query.endDate) {
+      filter.created_at = {};
+      if (req.query.startDate) {
+        filter.created_at.$gte = new Date(req.query.startDate);
+      }
+      if (req.query.endDate) {
+        // To include full end date day, set time to 23:59:59
+        const end = new Date(req.query.endDate);
+        end.setHours(23, 59, 59, 999);
+        filter.created_at.$lte = end;
+      }
+    }
+
     const [products, total] = await Promise.all([
-      Product.find({ store_id, storeProfile_id })
-        .sort({ created_at: -1 }) // match schema field name
+      Product.find(filter)
+        .sort({ created_at: -1 }) // latest first
         .skip(skip)
         .limit(limit),
-      Product.countDocuments({ store_id, storeProfile_id }),
+      Product.countDocuments(filter),
     ]);
 
     res.status(200).json({
@@ -236,9 +253,14 @@ const getAllProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching products:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error });
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+      error,
+    });
   }
 };
+
 
 const searchProducts = async (req, res) => {
   try {

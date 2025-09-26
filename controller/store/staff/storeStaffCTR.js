@@ -44,21 +44,38 @@ const createStaff = async (req, res) => {
 
 // @desc    Get all staff for a store
 // @route   GET /store-staff/find-all/:store_id/:storeProfile_id
+// Get All Staff
 const getAllStaff = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    const { page = 1, limit = 10 } = req.query; // default: page 1, 10 items
+    const { page = 1, limit = 10, startDate, endDate } = req.query;
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
 
-    // Fetch paginated data
-    const staffList = await StoreStaff.find({ store_id, storeProfile_id })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(parseInt(limit));
+    // Build filter
+    const filter = { store_id, storeProfile_id };
 
-    // Fetch total count (for frontend pagination controls)
-    const totalCount = await StoreStaff.countDocuments({ store_id, storeProfile_id });
+    // Optional date range filter
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) {
+        filter.createdAt.$gte = new Date(startDate);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999); // include whole day
+        filter.createdAt.$lte = end;
+      }
+    }
+
+    // Fetch paginated data
+    const [staffList, totalCount] = await Promise.all([
+      StoreStaff.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      StoreStaff.countDocuments(filter),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -69,6 +86,7 @@ const getAllStaff = async (req, res) => {
       staff: staffList,
     });
   } catch (error) {
+    console.error("Error fetching staff:", error);
     res.status(500).json({
       success: false,
       message: "Server error",

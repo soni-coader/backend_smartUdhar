@@ -165,38 +165,57 @@ const findCustomerById = async (req, res) => {
   }
 };
 
+// Get All Customers
 const getAllCustomers = async (req, res) => {
   try {
-        const page = parseInt(req.query?.page) || 1;
+    const page = parseInt(req.query?.page) || 1;
     const limit = parseInt(req.query?.limit) || 10; // Defaults: page 1, limit 10
-    const store_id = req.params.store_id;
-    const storeProfile_id = req.params.storeProfile_id;
+    const { store_id, storeProfile_id } = req.params;
 
     const skip = (page - 1) * limit;
 
-    const customers = await Customer.find({ store_id, storeProfile_id })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
+    // Build filter
+    const filter = { store_id, storeProfile_id };
 
-    const totalCount = await Customer.countDocuments({
-      store_id,
-      storeProfile_id,
-    });
+    // Optional date range filter
+    if (req.query.startDate || req.query.endDate) {
+      filter.createdAt = {};
+      if (req.query.startDate) {
+        filter.createdAt.$gte = new Date(req.query.startDate);
+      }
+      if (req.query.endDate) {
+        const end = new Date(req.query.endDate);
+        end.setHours(23, 59, 59, 999); // include entire end date
+        filter.createdAt.$lte = end;
+      }
+    }
+
+    const [customers, totalCount] = await Promise.all([
+      Customer.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      Customer.countDocuments(filter),
+    ]);
 
     res.status(200).json({
       success: true,
-      page: parseInt(page),
-      limit: parseInt(limit),
+      page,
+      limit,
       totalPages: Math.ceil(totalCount / limit),
       totalCustomers: totalCount,
       customers,
     });
   } catch (error) {
     console.error("Error fetching customers:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+      error,
+    });
   }
 };
+
 
 const uploadExcelData = async (req, res) => {
   try {

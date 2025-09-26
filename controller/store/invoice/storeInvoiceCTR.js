@@ -236,43 +236,59 @@ const createInvoice = async (req, res) => {
 };
 
 // Get All Invoices (with pagination)
+// Get All Invoices
 const getAllInvoices = async (req, res) => {
   try {
-    const store_id = req.params.store_id;
-    const storeProfile_id = req.params.storeProfile_id;
+    const { store_id, storeProfile_id } = req.params;
+    const { page = 1, limit = 10, startDate, endDate } = req.query;
 
-    // Default to page 1 and limit 10 if not provided
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
+    const pageInt = parseInt(page);
+    const limitInt = parseInt(limit);
+    const skip = (pageInt - 1) * limitInt;
 
-    // Fetch paginated invoices
-    const invoices = await Invoice.find({ store_id, storeProfile_id })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
+    // Build filter
+    const filter = { store_id, storeProfile_id };
 
-    // Get total count
-    const totalCount = await Invoice.countDocuments({
-      store_id,
-      storeProfile_id,
-    });
+    // Optional createdAt date range filter
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) {
+        filter.createdAt.$gte = new Date(startDate);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999); // include whole end date
+        filter.createdAt.$lte = end;
+      }
+    }
+
+    // Fetch invoices + total count
+    const [invoices, totalCount] = await Promise.all([
+      Invoice.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitInt),
+      Invoice.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       status: "success",
       message: "Invoices fetched successfully",
       total: totalCount,
-      currentPage: page,
-      totalPages: Math.ceil(totalCount / limit),
-      data: invoices,
+      currentPage: pageInt,
+      totalPages: Math.ceil(totalCount / limitInt),
+      data: invoices, // keep response array as "data"
     });
   } catch (error) {
     console.error("Fetch Invoices Error:", error);
-    return res
-      .status(500)
-      .json({ status: "error", message: "Internal Server Error" });
+    return res.status(500).json({
+      status: "error",
+      message: "Internal Server Error",
+      error: error.message,
+    });
   }
 };
+
 
 const getAllInvoicesOfCustomer = async (req, res) => {
   try {

@@ -104,7 +104,7 @@ const updateProfile = async (req, res) => {
       delete updateData.logoImage;
     }
 
- 
+
     updateData.updated_at = moment().tz("Asia/Kolkata").toDate();
 
     const updatedProfile = await Profile.findByIdAndUpdate(
@@ -161,40 +161,59 @@ const findProfileById = async (req, res) => {
   }
 };
 
+// Find All Profiles
 const findAllProfiles = async (req, res) => {
   try {
-    const store_id = req.params.store_id;
+    const { store_id } = req.params;
+    const { page = 1, limit = 10, startDate, endDate } = req.query;
 
-    // Get page and limit from query params, with defaults
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
+    const pageInt = parseInt(page);
+    const limitInt = parseInt(limit);
+    const skip = (pageInt - 1) * limitInt;
 
-    // Fetch paginated profiles
-    const profiles = await Profile.find({ store_id })
-      .sort({ created_at: -1 })
-      .skip(skip)
-      .limit(limit);
+    // Build filter
+    const filter = { store_id };
 
-    // Total count for pagination info
-    const totalCount = await Profile.countDocuments({ store_id });
+    // Optional created_at date range filter
+    if (startDate || endDate) {
+      filter.created_at = {};
+      if (startDate) {
+        filter.created_at.$gte = new Date(startDate);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999); // include entire end date
+        filter.created_at.$lte = end;
+      }
+    }
+
+    // Fetch profiles + total count
+    const [profiles, totalCount] = await Promise.all([
+      Profile.find(filter)
+        .sort({ created_at: -1 })
+        .skip(skip)
+        .limit(limitInt),
+      Profile.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       status: "success",
       message: "All profiles retrieved successfully",
       total: totalCount,
-      page,
-      totalPages: Math.ceil(totalCount / limit),
-      data: profiles,
+      page: pageInt,
+      totalPages: Math.ceil(totalCount / limitInt),
+      data: profiles, // keep response array name as "data"
     });
   } catch (error) {
     console.error("Error fetching profiles:", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",
+      error: error.message,
     });
   }
 };
+
 
 
 const deleteProfileById = async (req, res) => {

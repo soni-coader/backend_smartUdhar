@@ -48,35 +48,59 @@ const createExpense = async (req, res) => {
 
 
 // Get all expenses for a store and profile with pagination
+ 
 const getAllExpenses = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    const { page = 1, limit = 10 } = req.query; // default page=1, limit=10
+    const { page = 1, limit = 10, startDate, endDate } = req.query;
 
-    const skip = (page - 1) * limit;
+    const pageInt = parseInt(page);
+    const limitInt = parseInt(limit);
+    const skip = (pageInt - 1) * limitInt;
 
-    // Fetch paginated expenses
-    const expenses = await Expense.find({ store_id, storeProfile_id })
-      .sort({ date: -1 })
-      .skip(skip)
-      .limit(parseInt(limit));
+    // Build filter
+    const filter = { store_id, storeProfile_id };
 
-    // Count total documents
-    const total = await Expense.countDocuments({ store_id, storeProfile_id });
+    // Optional createdAt date range filter
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) {
+        filter.createdAt.$gte = new Date(startDate);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999); // include full day
+        filter.createdAt.$lte = end;
+      }
+    }
+
+    // Fetch expenses + total count in parallel
+    const [expenses, totalCount] = await Promise.all([
+      Expense.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitInt),
+      Expense.countDocuments(filter),
+    ]);
 
     res.status(200).json({
       success: true,
-      total,
-      page: parseInt(page),
-      limit: parseInt(limit),
-      totalPages: Math.ceil(total / limit),
-      data: expenses,
+      currentPage: pageInt,
+      totalPages: Math.ceil(totalCount / limitInt),
+      total:totalCount,
+      data:expenses,
     });
   } catch (error) {
     console.error("Error fetching expenses:", error);
-    res.status(500).json({ success: false, message: "Server Error" });
+    res.status(500).json({
+      success: false,
+      message: "Server Error",
+      error: error.message,
+    });
   }
 };
+
+
 
 // Update an expense
 const updateExpense = async (req, res) => {
