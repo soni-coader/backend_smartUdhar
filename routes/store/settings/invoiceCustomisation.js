@@ -10,6 +10,8 @@ const {
   deleteInvoiceTemplateSettingsById,
   findInvoiceTemplateSettingsByAll
 } = require("../../../controller/store/settings/invoiceCustomisation");
+const uploadInvoice = require("../../../middleware/setting/uploadInvoice");
+const updateBusinessLogo = require("../../../middleware/setting/updateInvoice");
 
 /* Base test route */
 router.get("/", function (req, res) {
@@ -20,6 +22,7 @@ router.get("/", function (req, res) {
 router.post(
   "/invoice-template-settings/create",
   common.tokenmiddleware,
+  uploadInvoice.single("businessLogo"),
   asyncHandler(createInvoiceTemplateSettings)
 );
 
@@ -42,6 +45,7 @@ router.get(
 router.put(
   "/invoice-template-settings/update/:id",
   common.tokenmiddleware,
+  updateBusinessLogo,
   asyncHandler(updateInvoiceTemplateSettings)
 );
 

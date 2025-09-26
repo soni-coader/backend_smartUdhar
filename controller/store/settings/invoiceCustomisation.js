@@ -3,6 +3,10 @@ const InvoiceTemplateSettings = require("../../../models/store/settings/invoiceC
 // ✅ Create
 exports.createInvoiceTemplateSettings = async (req, res) => {
   try {
+    if (req.file) {
+      req.body.businessLogo =  req.file.filename;
+    }
+
     const data = await InvoiceTemplateSettings.create(req.body);
     res.status(201).json({ success: true, data });
   } catch (error) {
