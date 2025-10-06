@@ -6,6 +6,7 @@ const moment = require("moment-timezone");
 
 const createCustomer = async (req, res) => {
   const imagePath = req.file ? `${req.file.filename}` : "";
+
   try {
     const {
       name,
@@ -19,31 +20,29 @@ const createCustomer = async (req, res) => {
       panNumber,
       companyName,
       gstNumber,
-      
       store_id,
       storeProfile_id,
-      
     } = req.body;
 
-    // Basic validation (optional)
-    if (
-      !name ||
-      !mobile ||
-      !email ||
-      !address ||
-      !pin ||
-      !city ||
-      !state ||
-      !aadharCardNumber ||
-      !panNumber ||
-      !companyName ||
-      !gstNumber ||
-      !store_id ||
-      !storeProfile_id
-    ) {
-      return res
-        .status(400)
-        .json({ success: false, message: "All fields are required" });
+    // Define required fields
+    const requiredFields = {
+      name,
+      mobile,
+      email,     
+      store_id,
+      storeProfile_id,
+    };
+
+    // Find missing fields
+    const missingFields = Object.entries(requiredFields)
+      .filter(([key, value]) => !value || value.trim() === "")
+      .map(([key]) => key);
+
+    if (missingFields.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Missing required fields: ${missingFields.join(", ")}`,
+      });
     }
 
     const customer = new Customer({
@@ -59,12 +58,12 @@ const createCustomer = async (req, res) => {
       companyName,
       gstNumber,
       image: imagePath,
-      store_id, // Ensure this is a valid ObjectId reference to the store
-      // customId will be generated automatically by the pre-save hook
+      store_id,
       storeProfile_id,
     });
 
     await customer.save();
+
     return res.status(201).json({
       success: true,
       message: "Customer created successfully",
@@ -77,6 +76,7 @@ const createCustomer = async (req, res) => {
       .json({ success: false, message: "Internal Server Error" });
   }
 };
+
 
 const updateCustomer = async (req, res) => {
   try {
@@ -110,7 +110,7 @@ const updateCustomer = async (req, res) => {
     });
   } catch (error) {
     console.error("Update error:", error);
-    res.status(500).json({ success: false, message: "Server error" });
+    res.status(500).json({ success: false, message: "Server error"+error.message });
   }
 };
 

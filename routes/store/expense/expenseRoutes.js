@@ -1,5 +1,7 @@
 var express = require("express");
 var router = express.Router();
+const multer = require("multer");
+const path = require("path");
 const asyncHandler = require("../../../middleware/async");
 const common = require("../../../helper/common");
 const exportToExcel = require("../../../middleware/expense/exportExcel");
@@ -15,7 +17,9 @@ const {
   filterExpenses,
   exportExpenses,
   exportExpensesPDF,
+  uploadExpenseExcelData
 } = require("../../../controller/store/expense/storeExpenseCTR");
+const expenseExcelParser = require("../../../middleware/expense/expenseExcelParser");
 
 // Protected Routes
 router.post(
@@ -64,6 +68,18 @@ router.get(
   common.tokenmiddleware,
   asyncHandler(exportExpensesPDF),
   exportToPDF
+);
+ 
+// Excel upload route
+const upload = multer({
+  dest: path.join(__dirname, "../../../assets/uploadExpenseImage")
+});
+router.post(
+  "/store-expense/upload-excel",
+  common.tokenmiddleware, 
+  upload.single("excelFile"), 
+  expenseExcelParser,
+  uploadExpenseExcelData
 );
 
 module.exports = router;

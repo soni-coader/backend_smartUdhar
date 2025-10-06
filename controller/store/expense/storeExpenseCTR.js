@@ -45,8 +45,6 @@ const createExpense = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
-
-
 // Get all expenses for a store and profile with pagination
  
 const getAllExpenses = async (req, res) => {
@@ -349,6 +347,41 @@ const exportExpensesPDF = async (req, res, next) => {
     });
   }
 };
+
+const uploadExpenseExcelData = async (req, res) => {
+  try {
+    const inserted = req.excelData;
+
+    if (inserted.length >= 100) {
+      // for example limit, you can change
+      return res
+        .status(400)
+        .json({ error: "Expense count should be less than 100" });
+    }
+
+    for (const row of inserted) {
+      const expense = new Expense({
+        ...row,
+        // ensure boolean conversion for gstApplicable
+        gstApplicable:
+          row.gstApplicable?.toString().toLowerCase() === "true" ? true : false,
+        date: new Date(row.date), // convert to Date
+      });
+      await expense.save();
+    }
+
+    res.status(200).json({
+      message: "Expenses inserted successfully",
+      count: inserted.length,
+      data: req.excelData,
+    });
+  } catch (error) {
+    console.error("Expense Insert Error:", error);
+    res.status(500).json({ error: "Failed to insert expenses" });
+  }
+};
+
+
 module.exports = {
   createExpense,
   updateExpense,
@@ -357,5 +390,6 @@ module.exports = {
   getAllExpenses,
   filterExpenses,
   exportExpenses,
-  exportExpensesPDF
+  exportExpensesPDF,
+  uploadExpenseExcelData,
 };
