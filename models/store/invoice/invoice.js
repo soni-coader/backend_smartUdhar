@@ -30,6 +30,7 @@ const invoiceSchema = new mongoose.Schema({
   creditScore: { type: Number, default: 0 },
 
   products: [productSchema],
+  productType: String,// taxable or non-taxable
   paymentMode: { type: String, enum: ["cash", "debt"], required: true },
   milestones: [milestoneSchema],
 
