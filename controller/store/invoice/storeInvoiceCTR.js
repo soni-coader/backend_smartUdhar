@@ -6,6 +6,12 @@ const Invoice = require(path.join(
   __dirname,
   "../../../models/store/invoice/invoice"
 ));
+
+const InvoiceCounter = require(path.join(
+  __dirname,
+  "../../../models/store/invoice/invoicecnt"
+));
+
 const Profile = require(path.join(
   __dirname,
   "../../../models/store/profile/profile"
@@ -315,13 +321,15 @@ const getAllInvoicesOfCustomer = async (req, res) => {
   }
 };
 
-// @desc    Do not change any data in milestones except status. every related information will be come from db. Only send status == paid for paid milestones under milestones array object
+// @desc    Update milestone statuses (only status field can change)
+//          When all milestones are paid, mark invoice paymentStatus = "paid"
 // @route   PUT /api/invoice/:id/milestones
 const paidMilestones = async (req, res) => {
   try {
     const _id = req.params.id;
     const { milestones } = req.body;
 
+    // --- Validation ---
     if (!_id) {
       return res.status(400).json({
         success: false,
@@ -351,7 +359,7 @@ const paidMilestones = async (req, res) => {
       }
     }
 
-    // Find invoice
+    // --- Find the invoice ---
     const updatedInvoice = await Invoice.findById(_id);
     if (!updatedInvoice) {
       return res.status(404).json({
@@ -360,6 +368,7 @@ const paidMilestones = async (req, res) => {
       });
     }
 
+    // --- Data mismatch detection (prevent unauthorized data tampering) ---
     let mismatches = [];
 
     if (updatedInvoice.milestones.length !== milestones.length) {
@@ -372,7 +381,7 @@ const paidMilestones = async (req, res) => {
       updatedInvoice.milestones.forEach((oldM, i) => {
         const newM = milestones[i];
         const oldObj = oldM.toObject ? oldM.toObject() : oldM;
-       
+
         Object.keys(oldObj).forEach((key) => {
           if (key === "status" || key === "_id") return;
 
@@ -400,7 +409,6 @@ const paidMilestones = async (req, res) => {
         });
       });
     }
- 
 
     if (mismatches.length > 0) {
       return res.status(400).json({
@@ -410,7 +418,7 @@ const paidMilestones = async (req, res) => {
       });
     }
 
-    // ✅ Sequential milestone payment check
+    // --- Sequential milestone payment rule ---
     for (let i = 0; i < milestones.length; i++) {
       if (milestones[i].status.toLowerCase() === "paid") {
         // If previous milestone exists and is NOT paid, block this
@@ -425,18 +433,38 @@ const paidMilestones = async (req, res) => {
       }
     }
 
-    // Update milestones
+    // --- Update milestones ---
     updatedInvoice.milestones = milestones;
     updatedInvoice.updatedAt = new Date();
+
+    // ✅ Check if ALL milestones are paid
+    const allPaid = milestones.every(
+      (m) => m.status.toLowerCase() === "paid"
+    );
+
+    // ✅ Only when paymentMode is "debt" and last milestone is paid → mark full invoice as paid
+    const lastMilestone = milestones[milestones.length - 1];
+    const allPaidExceptLast = milestones
+      .slice(0, -1)
+      .every((m) => m.status.toLowerCase() === "paid");
+
+    if (
+      lastMilestone.status.toLowerCase() === "paid" &&
+      allPaidExceptLast &&
+      updatedInvoice.paymentMode === "debt"
+    ) {
+      updatedInvoice.paymentStatus = "Paid";
+    }
+
     await updatedInvoice.save();
 
     // ✅ Debt recovery logic
     if (updatedInvoice.paymentMode === "debt") {
-      const paidMilestones = updatedInvoice.milestones.filter(
+      const paidMilestonesList = updatedInvoice.milestones.filter(
         (m) => String(m.status).toLowerCase() === "paid" && !m.counted
       );
 
-      if (paidMilestones.length > 0) {
+      if (paidMilestonesList.length > 0) {
         const storeProfile = await Profile.findById(
           updatedInvoice.storeProfile_id
         );
@@ -452,7 +480,7 @@ const paidMilestones = async (req, res) => {
             storeProfile.last_reset = today.toDate();
           }
 
-          const paidAmount = paidMilestones.reduce(
+          const paidAmount = paidMilestonesList.reduce(
             (sum, m) => sum + (m.amount || 0),
             0
           );
@@ -463,7 +491,8 @@ const paidMilestones = async (req, res) => {
           await storeProfile.save();
         }
 
-        updatedInvoice.milestones.forEach(async (m) => {
+        // Update customer credit score for each paid milestone
+        for (const m of updatedInvoice.milestones) {
           if (String(m.status || "").toLowerCase() === "paid" && !m.counted) {
             m.counted = true;
 
@@ -492,26 +521,29 @@ const paidMilestones = async (req, res) => {
                 PurchasHistory,
                 PaymentReminder,
                 VendorAdjustment,
-                totalCreditScore,
-              
+                totalCreditScore
               );
 
-             // update customer score
-              const CustomerDetails = await Customer.findById(updatedInvoice.customerId);
+              // update customer score
+              const CustomerDetails = await Customer.findById(
+                updatedInvoice.customerId
+              );
               if (CustomerDetails) {
                 CustomerDetails.creditScore = totalCreditScore;
                 await CustomerDetails.save();
               }
             }
           }
-        });
+        }
 
         await updatedInvoice.save();
       }
     }
 
+    // --- Final response ---
     return res.status(200).json({
       success: true,
+      message: "Milestones updated successfully",
       data: updatedInvoice,
     });
   } catch (error) {
@@ -522,6 +554,7 @@ const paidMilestones = async (req, res) => {
     });
   }
 };
+
 
 // Find Invoice by ID
 const findInvoiceById = async (req, res) => {
@@ -764,7 +797,50 @@ const filterInvoices = async (req, res) => {
   }
 };
 
+// const findSequenceValue = async (req, res) => {
+//   // const { storeProfile_id } = req.params;
+//   // if (!storeProfile_id) {
+//   //   return res.status(400).json({
+//   //     success: false,
+//   //     message: "storeProfile_id is required",
+//   //   });
+//   // }
 
+//   const sequenceDocument = await InvoiceCounter.find();
+//   return sequenceDocument;
+// };
+
+
+// Find Invoice by ID
+const findSequenceValue = async (req, res) => {
+  try {
+     const { storeProfile_id } = req.params;
+  if (!storeProfile_id) {
+    return res.status(400).json({
+      success: false,
+      message: "storeProfile_id is required",
+    });
+  }
+  console.log(storeProfile_id);
+  
+    const findSequenceValue = await InvoiceCounter.findOne({ storeProfile_id });
+    
+    if (!findSequenceValue) {
+      return res
+      .status(404)
+      .json({ status: "error", message: "storeProfile_id not found" });
+    }
+    const padded = String(findSequenceValue.seq).padStart(8, "0");
+    const Nextpadded = String(findSequenceValue.seq+1).padStart(8, "0");
+
+    return res.status(200).json({ status: "success", lastInvoiceId:  `INV-${padded}`,NextInvoiceId:  `INV-${Nextpadded}` });
+  } catch (error) {
+    console.error("Find Invoice Error:", error);
+    return res
+      .status(500)
+      .json({ status: "error", message: "Internal Server Error" });
+  }
+};
 
 const exportInvoicesPDF = async (req, res) => {
   try {
@@ -1049,6 +1125,7 @@ module.exports = {
   getAllInvoicesOfCustomer,
   paidMilestones,
   filterInvoices,
+  findSequenceValue,
   exportInvoicesPDF,
   dashboardExport,
   updateLowStockAlert,

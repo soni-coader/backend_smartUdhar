@@ -12,6 +12,7 @@ const {
   getAllInvoicesOfCustomer,
   paidMilestones,
   filterInvoices,
+  findSequenceValue,
   exportInvoicesPDF,
   dashboardExport,
   updateLowStockAlert,
@@ -34,6 +35,8 @@ router.get("/store-invoice/findBy-id/:id", common.tokenmiddleware, asyncHandler(
 // Customer-specific routes
 router.get("/store-customer-invoice/find-all/:customer_id/:store_id/:storeProfile_id", common.tokenmiddleware, asyncHandler(getAllInvoicesOfCustomer));
 router.put("/store-customer-invoice/paid-milestone/:id", common.tokenmiddleware, asyncHandler(paidMilestones));
+// get sequence value
+router.get("/store-invoice/sequence-value/:storeProfile_id", common.tokenmiddleware, asyncHandler(findSequenceValue));
 
 // Filter invoices based on due date and status  
 router.get("/store-invoice/filter", common.tokenmiddleware, asyncHandler(filterInvoices));

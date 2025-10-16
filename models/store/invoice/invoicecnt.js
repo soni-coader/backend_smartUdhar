@@ -2,7 +2,11 @@ const mongoose = require("mongoose");
 const moment = require("moment-timezone");
 
 const counterSchema = new mongoose.Schema({
-  _id: { type: String, required: true },
+  storeProfile_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "storeProfile",
+    required: true,
+  },
   seq: { type: Number, default: 0 },
   createdAt: {
     type: Date,
@@ -10,4 +14,7 @@ const counterSchema = new mongoose.Schema({
   },
 });
 
-module.exports = mongoose.model("InvoiceCounter", counterSchema); 
+// Unique counter per storeProfile
+counterSchema.index({ storeProfile_id: 1 }, { unique: true });
+
+module.exports = mongoose.model("InvoiceCounter", counterSchema);

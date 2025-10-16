@@ -307,7 +307,7 @@ const exportCustomersToExcel = async (req, res) => {
   }
 };
 
-const searchCustomer = async (req, res) => {
+const   searchCustomer = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
     const { name, mobile } = req.query;
