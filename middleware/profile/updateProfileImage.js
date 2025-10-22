@@ -13,9 +13,7 @@ if (!fs.existsSync(uploadDir)) {
 
 // Multer storage setup
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
+  destination: (req, file, cb) => cb(null, uploadDir),
   filename: (req, file, cb) => {
     const uniqueSuffix = moment().format("YYYYMMDD-HHmmss-SSS");
     const ext = path.extname(file.originalname);
@@ -43,12 +41,13 @@ const upload = multer({
 }).fields([
   { name: "signatureImage", maxCount: 1 },
   { name: "logoImage", maxCount: 1 },
+  { name: "businessLogo", maxCount: 1 },
 ]);
 
 // Middleware handler
 const updateProfileImage = async (req, res, next) => {
   upload(req, res, async function (err) {
-    if (err instanceof multer.MulterError || err) {
+    if (err instanceof multer.MulterError || (err && err.message)) {
       return res.status(400).json({ status: "error", message: err.message });
     }
 
@@ -59,20 +58,19 @@ const updateProfileImage = async (req, res, next) => {
       const existingProfile = await Profile.findById(profileId);
       if (!existingProfile) return next();
 
-      // Loop through each image field
-      for (const field of ["signatureImage", "logoImage"]) {
-        if (req.files && req.files[field]) {
-          const newImage = req.files[field][0].filename;
-          const oldImage = existingProfile[field];
+      if (req.files) {
+        for (const field of ["signatureImage", "logoImage", "businessLogo"]) {
+          if (req.files[field]) {
+            const newImage = req.files[field][0].filename;
+            const oldImage = existingProfile[field];
 
-          // Delete old image from disk
-          if (oldImage) {
-            const oldImagePath = path.join(uploadDir, oldImage);
-            if (fs.existsSync(oldImagePath)) fs.unlinkSync(oldImagePath);
+            if (oldImage) {
+              const oldImagePath = path.join(uploadDir, oldImage);
+              if (fs.existsSync(oldImagePath)) fs.unlinkSync(oldImagePath);
+            }
+
+            req.body[field] = newImage;
           }
-
-          // Assign new filename to body for DB update
-          req.body[field] = newImage;
         }
       }
 

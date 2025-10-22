@@ -2,6 +2,10 @@ const mongoose = require("mongoose");
 const moment = require("moment-timezone");
 
 const profileSchema = new mongoose.Schema({
+  businessLogo: {
+    type: String,
+    required: false,
+  },
   businessName: {
     type: String,
     required: true,
@@ -9,6 +13,24 @@ const profileSchema = new mongoose.Schema({
   },
   gstNumber: {
     type: String,
+    trim: true,
+    default: "",
+  },
+  city: {
+    type: String,
+    required: false,
+    trim: true,
+    default: "",
+  },
+  district: {
+    type: String,
+    required: false,
+    trim: true,
+    default: "",
+  },
+  state: {
+    type: String,
+    required: false,
     trim: true,
     default: "",
   },

@@ -9,4 +9,4 @@ assets/*
 !assets/*/
 
 # And keep .gitkeep files
-!assets/*/.gitkeep
+#!assets/*/.gitkeep

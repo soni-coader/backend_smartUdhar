@@ -21,6 +21,7 @@ router.post(
   "/store-business-profile/create",
   common.tokenmiddleware,
   uploadProfile.fields([
+    { name: "businessLogo", maxCount: 1 },
     { name: "signatureImage", maxCount: 1 },
     { name: "logoImage", maxCount: 1 },
   ]),

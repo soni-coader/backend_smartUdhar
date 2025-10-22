@@ -9,6 +9,12 @@ const createProfile = async (req, res) => {
     const {
       businessName,
       gstNumber,
+      //new fields
+      city,
+      district,
+      state,
+      // end fields
+
       address,
       pincode,
       mobile,
@@ -23,7 +29,10 @@ const createProfile = async (req, res) => {
       store_id,
     } = req.body;
 
-    // Extract only filename
+    
+    const businessLogo = req.files["businessLogo"]
+      ? req.files["businessLogo"][0].filename
+      : null;
     const signatureImage = req.files["signatureImage"]
       ? req.files["signatureImage"][0].filename
       : null;
@@ -43,12 +52,18 @@ const createProfile = async (req, res) => {
     ) {
       return res
         .status(400)
-        .json({ status: "failed", message: "Required fields are missing" });
+        .json({ status: "failed", message: "Required fields (Business Name, Address, Pincode, Email, Industry type, store_id)" });
     }
 
     const newProfile = new Profile({
+      businessLogo, // store only filename new field
       businessName,
       gstNumber,
+       //new fields
+      city,
+      district,
+      state,
+      // end fields
       address,
       pincode,
       mobile,
@@ -95,6 +110,9 @@ const updateProfile = async (req, res) => {
       if (req.files.logoImage && req.files.logoImage.length > 0) {
         updateData.logoImage = req.files.logoImage[0].filename;
       }
+      if (req.files.businessLogo && req.files.businessLogo.length > 0) {
+        updateData.businessLogo = req.files.businessLogo[0].filename;
+      }
     }
 
     if (!req.files?.signatureImage?.[0]) {
@@ -103,10 +121,14 @@ const updateProfile = async (req, res) => {
     if (!req.files?.logoImage?.[0]) {
       delete updateData.logoImage;
     }
+    if (!req.files?.businessLogo?.[0]) {
+      delete updateData.businessLogo;
+    }
 
 
     updateData.updated_at = moment().tz("Asia/Kolkata").toDate();
 
+    
     const updatedProfile = await Profile.findByIdAndUpdate(
       profileId,
       updateData,
