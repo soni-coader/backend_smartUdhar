@@ -6,7 +6,7 @@ node_modules
 assets/*
 
 # But keep folders
-!assets/*/
+#!assets/*/
 
 # And keep .gitkeep files
 #!assets/*/.gitkeep
