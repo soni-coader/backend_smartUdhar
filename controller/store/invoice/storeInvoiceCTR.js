@@ -39,6 +39,7 @@ const {
 
 const moment = require("moment-timezone");
 const PDFDocument = require("pdfkit-table");
+const ProductHistory = require("../../../models/store/product/ProductHistory");
 
 const createInvoice = async (req, res) => {
   const session = await mongoose.startSession();
@@ -609,27 +610,75 @@ const updateInvoice = async (req, res) => {
 };
 
 // Delete Invoice
+
+// 🧹 Delete Invoice with Rollback Transaction + Product History
 const deleteInvoice = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
     const id = req.params.id;
-    const _id = id;
-    const deletedInvoice = await Invoice.findByIdAndDelete({ _id });
 
-    if (!deletedInvoice) {
-      return res
-        .status(404)
-        .json({ status: "error", message: "Invoice not found" });
+    // 🧾 Fetch the invoice with its products
+    const invoice = await Invoice.findById(id).session(session);
+    if (!invoice) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(404).json({
+        status: "error",
+        message: "Invoice not found",
+      });
     }
+
+    // 🧮 Loop through products and restore their quantity
+    for (const item of invoice.products) {
+      const product = await Product.findById(item.productId).session(session);
+
+      if (!product) {
+        throw new Error(`Product not found for ID: ${item.productId}`);
+      }
+
+      // 📜 Save product history before updating quantity
+      await ProductHistory.create([{
+        product_id: product._id,
+        changes: {
+          before: { ...product.toObject() },
+          after: { ...product.toObject(), quantity: product.quantity + item.qty },
+        },
+        store_id: product.store_id,
+        storeProfile_id: product.storeProfile_id,
+        action: "invoice_deleted",
+        returned_quantity: item.qty,
+      }], { session });
+
+      // 🔄 Update product quantity
+      product.quantity += item.qty;
+      await product.save({ session });
+    }
+
+    // ❌ Delete the invoice
+    await Invoice.findByIdAndDelete(id).session(session);
+
+    // ✅ Commit the transaction
+    await session.commitTransaction();
+    session.endSession();
 
     return res.status(200).json({
       status: "success",
-      message: "Invoice deleted successfully",
+      message: "Invoice deleted successfully, stock restored, and history saved.",
     });
   } catch (error) {
     console.error("Delete Invoice Error:", error);
-    return res
-      .status(500)
-      .json({ status: "error", message: "Internal Server Error" });
+
+    // 🔙 Rollback all changes
+    await session.abortTransaction();
+    session.endSession();
+
+    return res.status(500).json({
+      status: "error",
+      message: "Failed to delete invoice. Transaction rolled back.",
+      error: error.message,
+    });
   }
 };
 
