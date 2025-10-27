@@ -1,5 +1,10 @@
 const path = require("path");
 
+const Invoice = require(path.join(
+  __dirname,
+  "../../../models/store/invoice/invoice"
+));
+
 const Product = require(path.join(
   __dirname,
   "../../../models/store/product/product"
@@ -153,35 +158,57 @@ const getProductHistory = async (req, res) => {
   }
 };
 
-// Delete Product
+// 🗑️ Delete Product (with invoice check)
 const deleteProduct = async (req, res) => {
   try {
     const { id } = req.params;
     const _id = id;
 
     if (!mongoose.Types.ObjectId.isValid(_id)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid product ID" });
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID",
+      });
     }
 
+    // 🔍 Check if any invoice contains this product
+    const invoiceWithProduct = await Invoice.findOne({
+      "products.productId": _id,
+    });
+
+    if (invoiceWithProduct) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot delete this product. It is linked to one or more invoices (e.g., Invoice ID: ${invoiceWithProduct.invoiceId}). Please remove or replace it from those invoices first.`,
+
+        invoiceId: invoiceWithProduct.invoiceId,
+      });
+    }
+
+    // 🚮 Proceed to delete the product
     const deleted = await Product.findByIdAndDelete(_id);
 
     if (!deleted) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Product not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
     }
 
-    res
-      .status(200)
-      .json({ success: true, message: "Product deleted", product: deleted });
+    res.status(200).json({
+      success: true,
+      message: "Product deleted successfully",
+      product: deleted,
+    });
   } catch (error) {
     console.error("Error deleting product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error });
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+      error,
+    });
   }
 };
-
 // Find Product by ID
 const findProductById = async (req, res) => {
   try {

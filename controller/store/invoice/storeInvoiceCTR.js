@@ -580,32 +580,107 @@ const findInvoiceById = async (req, res) => {
 };
 
 // Update Invoice
+
+// Update Invoice Controller
 const updateInvoice = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
-    const id = req.params.id;
-    const _id = id;
+    const invoiceId = req.params.id;
+
+    // Step 1: Get old invoice data
+    const oldInvoice = await Invoice.findById(invoiceId);
+    if (!oldInvoice) {
+      return res.status(404).json({
+        status: "error",
+        message: "Invoice not found",
+      });
+    }
+
+    const oldProducts = oldInvoice.products || [];
+    const newProducts = req.body.products || [];
+
+    // Step 2: Create maps for quick lookup
+    const oldMap = new Map(oldProducts.map(p => [String(p.productId), p]));
+    const newMap = new Map(newProducts.map(p => [String(p.productId), p]));
+
+    // Step 3: Iterate through new products (to handle added/updated)
+    for (const newProd of newProducts) {
+      const productId = String(newProd.productId);
+      const oldProd = oldMap.get(productId);
+
+      // Fetch product data from DB
+      const productData = await Product.findById(productId);
+
+      if (!productData) {
+        // Case 4: Product deleted from DB → skip
+        console.warn(`⚠️ Product ${productId} not found in DB. Skipping.`);
+        continue;
+      }
+
+      if (!oldProd) {
+        // Case 5: New product added in invoice
+        productData.quantity -= newProd.qty;
+        await productData.save({ session });
+        continue;
+      }
+
+      // Case 1, 2, 3
+      const oldQty = oldProd.qty;
+      const newQty = newProd.qty;
+
+      if (newQty < oldQty) {
+        // Return the difference
+        const diff = oldQty - newQty;
+        productData.quantity += diff;
+        await productData.save({ session });
+      } else if (newQty > oldQty) {
+        // Subtract the difference
+        const diff = newQty - oldQty;
+        productData.quantity -= diff;
+        await productData.save({ session });
+      }
+    }
+
+    // Step 4: Handle removed products (in old but not in new)
+    for (const oldProd of oldProducts) {
+      const productId = String(oldProd.productId);
+      if (!newMap.has(productId)) {
+        const productData = await Product.findById(productId);
+        if (productData) {
+          // Case 6: Add back stock since it was removed
+          productData.quantity += oldProd.qty;
+          await productData.save({ session });
+        }
+      }
+    }
+
+    // Step 5: Update the invoice
     const updatedInvoice = await Invoice.findByIdAndUpdate(
-      { _id },
+      invoiceId,
       { ...req.body, updatedAt: new Date() },
-      { new: true }
+      { new: true, session }
     );
 
-    if (!updatedInvoice) {
-      return res
-        .status(404)
-        .json({ status: "error", message: "Invoice not found" });
-    }
+    await session.commitTransaction();
+    session.endSession();
 
     return res.status(200).json({
       status: "success",
-      message: "Invoice updated successfully",
+      message: "Invoice updated successfully and stock adjusted",
       data: updatedInvoice,
     });
+
   } catch (error) {
+    await session.abortTransaction();
+    session.endSession();
     console.error("Update Invoice Error:", error);
-    return res
-      .status(500)
-      .json({ status: "error", message: "Internal Server Error" });
+    return res.status(500).json({
+      status: "error",
+      message: "Internal Server Error",
+      error: error.message,
+    });
   }
 };
 
