@@ -29,6 +29,7 @@ const Customer = require(path.join(
   "../../../models/store/customer/customer"
 ));
 
+const paymentHistoryConsistency = require("../../../models/store/creditScore/paymentHistoryConsistency"); 
 const {
   calculateGroup01,
   savePaymentHistory,
@@ -168,9 +169,14 @@ const createInvoice = async (req, res) => {
           storeProfile.last_reset = today.toDate();
         }
 
+        if(invoiceData.paymentMode == "cash"){
         storeProfile.today_collection += Number(invoiceData.total || 0);
         storeProfile.total_collection += Number(invoiceData.total || 0);
-
+        }
+        if(invoiceData.paymentMode !== "cash"){
+        storeProfile.today_collection += Number(invoiceData.totalReceived || 0);
+        storeProfile.total_collection += Number(invoiceData.totalReceived || 0);
+        }
         await storeProfile.save({ session });
       }
     }
@@ -194,7 +200,12 @@ const createInvoice = async (req, res) => {
 
     // ✅ 4. Generate Credit Score if paymentMode is cash
     let currentDate = moment().tz("Asia/Kolkata").toDate();
+    let amount = invoiceData.totalReceived || 0;
+    let note = "partial";
     if (newInvoice.paymentMode === "cash") {
+      amount = invoiceData.total || 0;
+      note = "cash";
+    }
       let currentPayment = calculateGroup01(currentDate, currentDate);
       let PurchasHistory = await PaymentHistoryGroup02(newInvoice.customerId);
       let PaymentReminder = PaymentReminderGroup03();
@@ -214,13 +225,15 @@ const createInvoice = async (req, res) => {
         PaymentReminder,
         VendorAdjustment,
         totalCreditScore,
+        amount,
+        note,
         session
       );
 
       // ✅ Update Customer's credit score
       CustomerDetails.creditScore = totalCreditScore;
       await CustomerDetails.save({ session });
-    }
+  
 
     // ✅ Commit transaction
     await session.commitTransaction();
@@ -493,12 +506,16 @@ const paidMilestones = async (req, res) => {
         }
 
         // Update customer credit score for each paid milestone
+       
+        
         for (const m of updatedInvoice.milestones) {
           if (String(m.status || "").toLowerCase() === "paid" && !m.counted) {
             m.counted = true;
-
+             
             let currentDate = moment().tz("Asia/Kolkata").toDate();
             if (updatedInvoice.paymentMode === "debt") {
+              let amount = m.amount || 0;
+              let note = "debt";
               let currentPayment = calculateGroup01(m.dueDate, currentDate);
               let PurchasHistory = await PaymentHistoryGroup02(
                 updatedInvoice.customerId
@@ -513,16 +530,18 @@ const paidMilestones = async (req, res) => {
                 VendorAdjustment;
 
               await savePaymentHistory(
-                m._id,
+                updatedInvoice._id,
                 updatedInvoice.customerId,
-                currentDate,
+                m.dueDate,
                 currentDate,
                 1,
                 currentPayment,
                 PurchasHistory,
                 PaymentReminder,
                 VendorAdjustment,
-                totalCreditScore
+                totalCreditScore,
+                amount,
+                note,
               );
 
               // update customer score
@@ -536,7 +555,7 @@ const paidMilestones = async (req, res) => {
             }
           }
         }
-
+       
         await updatedInvoice.save();
       }
     }
@@ -1240,6 +1259,29 @@ const updateLowStockAlert = async (req, res) => {
   }
 };
 
+// payment history functions
+const paymentHistory = async(req,res)=>{
+  try {
+ 
+    const {id} = req.params;
+
+    const paymentHistories = await paymentHistoryConsistency.find({ invoice_id: id}).sort({ createdAt: -1 }); 
+    return res.status(200).json({
+      status: "success",
+      message: "Payment Histories fetched successfully",
+      data: paymentHistories,
+    });
+  } catch (error) {
+    console.error("Fetch Payment Histories Error:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal Server Error",
+      error: error.message,
+    });
+  }
+};
+
+
 module.exports = {
   createInvoice,
   updateInvoice,
@@ -1253,4 +1295,5 @@ module.exports = {
   exportInvoicesPDF,
   dashboardExport,
   updateLowStockAlert,
+  paymentHistory,
 };

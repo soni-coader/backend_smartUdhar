@@ -13,6 +13,8 @@ const paymentHistoryConsistencySchema = new mongoose.Schema({
     ref: "Customer",
     required: true,
   },
+  amount: { type: Number, default: 0 },
+  note: { type: String, default: "" },
   // Status: 1 = on-time/≤15 days late, 0 = late (>15 days)
   status: {
     type: Number,

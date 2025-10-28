@@ -16,7 +16,9 @@ const {
   exportInvoicesPDF,
   dashboardExport,
   updateLowStockAlert,
+  paymentHistory
 } = require("../../../controller/store/invoice/storeInvoiceCTR"); // Make sure this path is correct
+const paymentHistoryConsistency = require("../../../models/store/creditScore/paymentHistoryConsistency");
 
 // Base route
 router.get("/", (req, res) => {
@@ -44,6 +46,9 @@ router.get("/store-invoice/export-filter-data", common.tokenmiddleware, asyncHan
 
 //updateLowStockAlert
 router.post("/store-invoice/update-low-stock-alert", common.tokenmiddleware, asyncHandler(updateLowStockAlert));
+
+//payment History consistency
+router.get("/store-invoice/payment-history/:id", common.tokenmiddleware, asyncHandler(paymentHistory));
 
 // Dashboard 
 router.get("/store-invoice/dashboard-export/:store_id/:storeProfile_id", common.tokenmiddleware, asyncHandler(dashboardExport));

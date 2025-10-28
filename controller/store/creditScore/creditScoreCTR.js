@@ -79,7 +79,9 @@ async function savePaymentHistory(
   PurchasHistory,
   PaymentReminder,
   VendorAdjustment,
-  totalCreditScore
+  totalCreditScore,
+  amount,
+  note
 ) {
   const history = new PaymentHistoryConsistency({
     invoice_id: invoiceId,
@@ -92,6 +94,8 @@ async function savePaymentHistory(
     PaymentReminder,
     VendorAdjustment,
     totalCreditScore,
+    amount,
+    note,
   });
 
   return await history.save();
@@ -104,6 +108,7 @@ function PaymentReminderGroup03() {
 function VenderAjustmentGroup04() {
   return 10;
 }
+
 
 module.exports = {
   calculateGroup01,
