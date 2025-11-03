@@ -29,7 +29,7 @@ const Customer = require(path.join(
   "../../../models/store/customer/customer"
 ));
 
-const paymentHistoryConsistency = require("../../../models/store/creditScore/paymentHistoryConsistency"); 
+const paymentHistoryConsistency = require("../../../models/store/creditScore/paymentHistoryConsistency");
 const {
   calculateGroup01,
   savePaymentHistory,
@@ -152,34 +152,30 @@ const createInvoice = async (req, res) => {
     // ✅ 1. Create invoice
     const [newInvoice] = await Invoice.create([invoiceData], { session });
 
-    // ✅ 2. If cash, update store collections
-    if (invoiceData.paymentMode === "cash") {
-      const storeProfile = await Profile.findById(
-        invoiceData.storeProfile_id
-      ).session(session);
+    // ✅ 2. Update store collections based on payment mode
+    const storeProfile = await Profile.findById(invoiceData.storeProfile_id).session(session);
 
-      if (storeProfile) {
-        const today = moment().tz("Asia/Kolkata").startOf("day");
+    if (storeProfile) {
+      const today = moment().tz("Asia/Kolkata").startOf("day");
 
-        if (
-          !storeProfile.last_reset ||
-          moment(storeProfile.last_reset).isBefore(today)
-        ) {
-          storeProfile.today_collection = 0;
-          storeProfile.last_reset = today.toDate();
-        }
+      // 🔁 Reset today's collection if new day
+      if (!storeProfile.last_reset || moment(storeProfile.last_reset).isBefore(today)) {
+        storeProfile.today_collection = 0;
+        storeProfile.last_reset = today.toDate();
+      }
 
-        if(invoiceData.paymentMode == "cash"){
+      // 💰 Update based on payment mode
+      if (invoiceData.paymentMode === "cash") {
         storeProfile.today_collection += Number(invoiceData.total || 0);
         storeProfile.total_collection += Number(invoiceData.total || 0);
-        }
-        if(invoiceData.paymentMode !== "cash"){
+      } else {
         storeProfile.today_collection += Number(invoiceData.totalReceived || 0);
         storeProfile.total_collection += Number(invoiceData.totalReceived || 0);
-        }
-        await storeProfile.save({ session });
       }
+
+      await storeProfile.save({ session });
     }
+
 
     // ✅ 3. Deduct stock (atomic update)
     for (const { product, requestedQty } of arrProductDb) {
@@ -206,34 +202,34 @@ const createInvoice = async (req, res) => {
       amount = invoiceData.total || 0;
       note = "cash";
     }
-      let currentPayment = calculateGroup01(currentDate, currentDate);
-      let PurchasHistory = await PaymentHistoryGroup02(newInvoice.customerId);
-      let PaymentReminder = PaymentReminderGroup03();
-      let VendorAdjustment = VenderAjustmentGroup04();
+    let currentPayment = calculateGroup01(currentDate, currentDate);
+    let PurchasHistory = await PaymentHistoryGroup02(newInvoice.customerId);
+    let PaymentReminder = PaymentReminderGroup03();
+    let VendorAdjustment = VenderAjustmentGroup04();
 
-      let totalCreditScore =
-        currentPayment + PurchasHistory + PaymentReminder + VendorAdjustment;
+    let totalCreditScore =
+      currentPayment + PurchasHistory + PaymentReminder + VendorAdjustment;
 
-      await savePaymentHistory(
-        newInvoice._id,
-        invoiceData.customerId,
-        currentDate,
-        currentDate,
-        1,
-        currentPayment,
-        PurchasHistory,
-        PaymentReminder,
-        VendorAdjustment,
-        totalCreditScore,
-        amount,
-        note,
-        session
-      );
+    await savePaymentHistory(
+      newInvoice._id,
+      invoiceData.customerId,
+      currentDate,
+      currentDate,
+      1,
+      currentPayment,
+      PurchasHistory,
+      PaymentReminder,
+      VendorAdjustment,
+      totalCreditScore,
+      amount,
+      note,
+      session
+    );
 
-      // ✅ Update Customer's credit score
-      CustomerDetails.creditScore = totalCreditScore;
-      await CustomerDetails.save({ session });
-  
+    // ✅ Update Customer's credit score
+    CustomerDetails.creditScore = totalCreditScore;
+    await CustomerDetails.save({ session });
+
 
     // ✅ Commit transaction
     await session.commitTransaction();
@@ -439,9 +435,8 @@ const paidMilestones = async (req, res) => {
         if (i > 0 && milestones[i - 1].status.toLowerCase() !== "paid") {
           return res.status(400).json({
             success: false,
-            message: `Milestone ${
-              i + 1
-            } cannot be marked as paid before milestone ${i}`,
+            message: `Milestone ${i + 1
+              } cannot be marked as paid before milestone ${i}`,
           });
         }
       }
@@ -506,12 +501,12 @@ const paidMilestones = async (req, res) => {
         }
 
         // Update customer credit score for each paid milestone
-       
-        
+
+
         for (const m of updatedInvoice.milestones) {
           if (String(m.status || "").toLowerCase() === "paid" && !m.counted) {
             m.counted = true;
-             
+
             let currentDate = moment().tz("Asia/Kolkata").toDate();
             if (updatedInvoice.paymentMode === "debt") {
               let amount = m.amount || 0;
@@ -555,7 +550,7 @@ const paidMilestones = async (req, res) => {
             }
           }
         }
-       
+
         await updatedInvoice.save();
       }
     }
@@ -912,17 +907,17 @@ const filterInvoices = async (req, res) => {
             : "-",
           nextMilestone: nextMilestone
             ? {
-                amount: nextMilestone.amount,
-                dueDate: moment(nextMilestone.dueDate).format("DD MMM"),
-              }
+              amount: nextMilestone.amount,
+              dueDate: moment(nextMilestone.dueDate).format("DD MMM"),
+            }
             : null,
           status:
             milestone.status?.toLowerCase() === "paid"
               ? "Paid"
               : filterType
-              ? filterType.charAt(0).toUpperCase() +
+                ? filterType.charAt(0).toUpperCase() +
                 filterType.slice(1).toLowerCase()
-              : "All",
+                : "All",
         });
 
         break; // stop after first unpaid milestone
@@ -957,26 +952,26 @@ const filterInvoices = async (req, res) => {
 // Find Invoice by ID
 const findSequenceValue = async (req, res) => {
   try {
-     const { storeProfile_id } = req.params;
-  if (!storeProfile_id) {
-    return res.status(400).json({
-      success: false,
-      message: "storeProfile_id is required",
-    });
-  }
-  console.log(storeProfile_id);
-  
+    const { storeProfile_id } = req.params;
+    if (!storeProfile_id) {
+      return res.status(400).json({
+        success: false,
+        message: "storeProfile_id is required",
+      });
+    }
+    console.log(storeProfile_id);
+
     const findSequenceValue = await InvoiceCounter.findOne({ storeProfile_id });
-    
+
     if (!findSequenceValue) {
       return res
-      .status(404)
-      .json({ status: "error", message: "storeProfile_id not found" });
+        .status(404)
+        .json({ status: "error", message: "storeProfile_id not found" });
     }
     const padded = String(findSequenceValue.seq).padStart(8, "0");
-    const Nextpadded = String(findSequenceValue.seq+1).padStart(8, "0");
+    const Nextpadded = String(findSequenceValue.seq + 1).padStart(8, "0");
 
-    return res.status(200).json({ status: "success", lastInvoiceId:  `INV-${padded}`,NextInvoiceId:  `INV-${Nextpadded}` });
+    return res.status(200).json({ status: "success", lastInvoiceId: `INV-${padded}`, NextInvoiceId: `INV-${Nextpadded}` });
   } catch (error) {
     console.error("Find Invoice Error:", error);
     return res
@@ -1065,15 +1060,15 @@ const exportInvoicesPDF = async (req, res) => {
             : "-",
           nextMilestone
             ? `Rs. ${nextMilestone.amount} by ${moment(
-                nextMilestone.dueDate
-              ).format("DD MMM")}`
+              nextMilestone.dueDate
+            ).format("DD MMM")}`
             : "-",
           milestone.status?.toLowerCase() === "paid"
             ? "Paid"
             : filterType
-            ? filterType.charAt(0).toUpperCase() +
+              ? filterType.charAt(0).toUpperCase() +
               filterType.slice(1).toLowerCase()
-            : "All",
+              : "All",
         ]);
 
         break; // stop after first unpaid milestone
@@ -1260,12 +1255,12 @@ const updateLowStockAlert = async (req, res) => {
 };
 
 // payment history functions
-const paymentHistory = async(req,res)=>{
+const paymentHistory = async (req, res) => {
   try {
- 
-    const {id} = req.params;
 
-    const paymentHistories = await paymentHistoryConsistency.find({ invoice_id: id}).sort({ createdAt: -1 }); 
+    const { id } = req.params;
+
+    const paymentHistories = await paymentHistoryConsistency.find({ invoice_id: id }).sort({ createdAt: -1 });
     return res.status(200).json({
       status: "success",
       message: "Payment Histories fetched successfully",

@@ -13,6 +13,8 @@ const {
   storeProfile,
   storeProfileByNumber,
   storeLogout,
+
+  updateStore,
 } = require("../../../controller/store/auth/storeAuthCTR");
 
 /* GET users listing. */
@@ -28,5 +30,7 @@ router.post('/store-auth/login-verify', asyncHandler(storeLoginVerified))
 router.get("/store-auth/profile", common.tokenmiddleware, asyncHandler(storeProfile));
 router.post("/store-auth/profileBy-number", common.tokenmiddleware, asyncHandler(storeProfileByNumber));
 router.post("/store-auth/logout", common.tokenmiddleware, asyncHandler(storeLogout));
+
+router.put("/store-auth/update-store/:id", common.tokenmiddleware, asyncHandler(updateStore));
 
 module.exports = router;

@@ -206,6 +206,7 @@ const storeLoginVerified = async (req, res) => {
       message: "Login successful",
       token,
       store_id:store._id,
+      storeProfile_id:store.storeProfile_id,
     });
   } catch (error) {
     console.error(error);
@@ -264,6 +265,48 @@ const storeLogout = async (req, res) => {
   }
 };
 
+
+const updateStore = async (req, res) => {
+  try {
+    const { id } = req.params; // store id from URL
+    const updateData = req.body; // updated fields
+
+     
+
+    // Perform update
+    const updatedStore = await storeModel.findByIdAndUpdate(id, updateData, {
+      new: true, // return updated document
+      runValidators: true, // validate data before saving
+    });
+
+  
+
+    // If store not found
+    if (!updatedStore) {
+      return res.status(404).json({
+        success: false,
+        message: "Store not found",
+      });
+    }
+
+    // Success response
+    res.status(200).json({
+      success: true,
+      message: "Store updated successfully",
+      // data: updatedStore,
+    });
+
+  } catch (error) {
+    console.error("Error updating store:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
+  }
+};
+
+
 module.exports = {
   storeRegistration,
   storeVerificationByMobileOTP,
@@ -273,4 +316,6 @@ module.exports = {
   storeProfile,
   storeProfileByNumber,
   storeLogout,
+
+  updateStore,
 };
