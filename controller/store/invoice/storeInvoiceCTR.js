@@ -104,6 +104,8 @@ const createInvoice = async (req, res) => {
           storeProfile_id: invoiceData.storeProfile_id,
         }).session(session);
 
+
+
         if (!lowStockAlert) {
           await Lowstock.create(
             [
@@ -121,7 +123,11 @@ const createInvoice = async (req, res) => {
           lowStockAlert.leftProductQty = remainingQty;
           await lowStockAlert.save({ session });
         }
+
+        // 📜 Save product history before updating quantity
       }
+
+
 
       arrProductDb.push({
         product: productFromDb,
@@ -179,20 +185,44 @@ const createInvoice = async (req, res) => {
 
     // ✅ 3. Deduct stock (atomic update)
     for (const { product, requestedQty } of arrProductDb) {
+      // Perform the atomic update
       const updateResult = await Product.updateOne(
         { _id: product._id, quantity: { $gte: requestedQty } },
         { $inc: { quantity: -requestedQty } },
         { session }
       );
 
+      // If no document matched or updated, rollback
       if (updateResult.matchedCount === 0) {
         await session.abortTransaction();
         return res.status(400).json({
           status: "error",
-          message: `Failed to update stock for product ${product.name}`,
+          message: `Insufficient stock for product ${product.name}`,
         });
       }
+
+      // ✅ Fetch the latest state of product after update
+      const updatedProduct = await Product.findById(product._id).session(session);
+
+      // ✅ Create a history log
+      await ProductHistory.create(
+        [
+          {
+            product_id: product._id,
+            changes: {
+              before: { ...product.toObject() },
+              after: { ...updatedProduct.toObject() },
+            },
+            store_id: updatedProduct.store_id,
+            storeProfile_id: updatedProduct.storeProfile_id,
+            action: "invoice_create",
+            returned_quantity: requestedQty,
+          },
+        ],
+        { session }
+      );
     }
+
 
     // ✅ 4. Generate Credit Score if paymentMode is cash
     let currentDate = moment().tz("Asia/Kolkata").toDate();
@@ -595,7 +625,6 @@ const findInvoiceById = async (req, res) => {
 
 // Update Invoice
 
-// Update Invoice Controller
 const updateInvoice = async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -619,58 +648,96 @@ const updateInvoice = async (req, res) => {
     const oldMap = new Map(oldProducts.map(p => [String(p.productId), p]));
     const newMap = new Map(newProducts.map(p => [String(p.productId), p]));
 
-    // Step 3: Iterate through new products (to handle added/updated)
+    // Step 3: Iterate through new products (added/updated)
     for (const newProd of newProducts) {
       const productId = String(newProd.productId);
       const oldProd = oldMap.get(productId);
 
       // Fetch product data from DB
-      const productData = await Product.findById(productId);
-
-      if (!productData) {
-        // Case 4: Product deleted from DB → skip
+      const product = await Product.findById(productId).session(session);
+      if (!product) {
         console.warn(`⚠️ Product ${productId} not found in DB. Skipping.`);
         continue;
       }
 
+      const beforeState = { ...product.toObject() };
+
       if (!oldProd) {
-        // Case 5: New product added in invoice
-        productData.quantity -= newProd.qty;
-        await productData.save({ session });
-        continue;
+        // 🆕 New product added in invoice
+        product.quantity -= newProd.qty;
+        await product.save({ session });
+      } else {
+        // Compare old & new quantities
+        const oldQty = oldProd.qty;
+        const newQty = newProd.qty;
+
+        if (newQty < oldQty) {
+          // 🟩 Return stock (increase)
+          const diff = oldQty - newQty;
+          product.quantity += diff;
+          await product.save({ session });
+        } else if (newQty > oldQty) {
+          // 🟥 Subtract stock (decrease)
+          const diff = newQty - oldQty;
+          product.quantity -= diff;
+          await product.save({ session });
+        }
       }
 
-      // Case 1, 2, 3
-      const oldQty = oldProd.qty;
-      const newQty = newProd.qty;
-
-      if (newQty < oldQty) {
-        // Return the difference
-        const diff = oldQty - newQty;
-        productData.quantity += diff;
-        await productData.save({ session });
-      } else if (newQty > oldQty) {
-        // Subtract the difference
-        const diff = newQty - oldQty;
-        productData.quantity -= diff;
-        await productData.save({ session });
+      // ✅ Log changes only if quantity actually changed
+      const updatedProduct = await Product.findById(productId).session(session);
+      if (beforeState.quantity !== updatedProduct.quantity) {
+        await ProductHistory.create(
+          [
+            {
+              product_id: productId,
+              changes: {
+                before: beforeState,
+                after: updatedProduct.toObject(),
+              },
+              store_id: updatedProduct.store_id,
+              storeProfile_id: updatedProduct.storeProfile_id,
+              action: "invoice_update",
+              returned_quantity: newProd.qty,
+            },
+          ],
+          { session }
+        );
       }
     }
 
-    // Step 4: Handle removed products (in old but not in new)
+    // Step 4: Handle removed products (old but not in new)
     for (const oldProd of oldProducts) {
       const productId = String(oldProd.productId);
       if (!newMap.has(productId)) {
-        const productData = await Product.findById(productId);
-        if (productData) {
-          // Case 6: Add back stock since it was removed
-          productData.quantity += oldProd.qty;
-          await productData.save({ session });
+        const product = await Product.findById(productId).session(session);
+        if (product) {
+          const beforeState = { ...product.toObject() };
+          product.quantity += oldProd.qty;
+          await product.save({ session });
+
+          const updatedProduct = await Product.findById(productId).session(session);
+          await ProductHistory.create(
+            [
+              {
+                product_id: productId,
+                changes: {
+                  before: beforeState,
+                  after: updatedProduct.toObject(),
+                },
+                store_id: updatedProduct.store_id,
+                storeProfile_id: updatedProduct.storeProfile_id,
+                action: "invoice_update_removed_product",
+                returned_quantity: oldProd.qty,
+              },
+            ],
+            { session }
+          );
         }
       }
     }
 
-    // Step 5: Update the invoice
+    // Step 5: Update invoice data
     const updatedInvoice = await Invoice.findByIdAndUpdate(
       invoiceId,
       { ...req.body, updatedAt: new Date() },
@@ -697,6 +764,7 @@ const updateInvoice = async (req, res) => {
     });
   }
 };
+
 
 // Delete Invoice
 
@@ -1157,6 +1225,7 @@ const dashboardExport = async (req, res) => {
       if (status && status.toLowerCase() === "cash") {
         paidSum += invoice.total || 0;
       } else if (status && status.toLowerCase() === "debt") {
+         paidSum += invoice.totalReceived || 0;
         const milestones = invoice.milestones || [];
         if (!milestones || milestones.length === 0) {
           res

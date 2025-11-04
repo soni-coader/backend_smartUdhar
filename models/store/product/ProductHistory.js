@@ -18,13 +18,31 @@ const productHistorySchema = new mongoose.Schema({
     required: true,
   },
   changes: {
-    type: Object, // Could also store `before` and `after` separately
+    type: Object, // Stores before and after states
     required: true,
+  },
+  action: {
+    type: String,
+    default: "update", // e.g., 'invoice_create', 'invoice_update', etc.
+  },
+  returned_quantity: {
+    type: Number,
+    default: 0,
+  },
+  created_at: {
+    type: Date,
+    default: () => moment().tz("Asia/Kolkata").toDate(),
   },
   updated_at: {
     type: Date,
     default: () => moment().tz("Asia/Kolkata").toDate(),
   },
+});
+
+// 🕓 Auto-update `updated_at` before save
+productHistorySchema.pre("save", function (next) {
+  this.updated_at = moment().tz("Asia/Kolkata").toDate();
+  next();
 });
 
 module.exports = mongoose.model("ProductHistory", productHistorySchema);
