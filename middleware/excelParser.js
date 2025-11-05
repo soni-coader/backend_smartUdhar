@@ -31,6 +31,12 @@ module.exports = async function excelParser(req, res, next) {
       return res.status(400).json({ error: "Excel/CSV file is empty" });
     }
 
+          // 🚫 Row limit check
+      if (rawJson.length > 50) {
+        return res.status(400).json({
+          error: `You can upload a maximum of 50 rows at once. You tried to upload ${rawJson.length}.`
+        });
+      }
     // ✅ Header mapping from user-friendly to schema field names
     const headerMap = {
       "Name": "name",

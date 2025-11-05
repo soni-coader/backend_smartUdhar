@@ -7,7 +7,7 @@ var cookieParser = require('cookie-parser');
 require('./config/db');
 const axios = require("axios");
 const path = require("path");
-
+const common = require("./helper/common");
 
 // store routes
 const storeRoutes = require('./routes/store/auth/authRoutes');
@@ -63,7 +63,11 @@ app.use((err, req, res, next) => {
 });
 
 // expose assets folder to be accessible from browser
-app.use("/assets", express.static(path.join(__dirname, "assets")));
+app.use(
+  "/assets",
+  // common.tokenmiddleware, // Require valid JWT
+  express.static(path.join(__dirname, "assets"))
+);
 
 app.get("/", (req, res) => res.send("Express on Vercel"));
 

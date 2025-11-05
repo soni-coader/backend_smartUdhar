@@ -9,6 +9,8 @@ const {
   storeLoginOTP,
   storeLoginVerified,
 
+  refreshAccessToken,
+
 
   storeProfile,
   storeProfileByNumber,
@@ -25,6 +27,8 @@ router.post("/store-auth/register", asyncHandler(storeRegistration));
 router.post("/store-auth/verification", asyncHandler(storeVerificationByMobileOTP));
 router.post('/store-auth/login-otp', asyncHandler(storeLoginOTP))
 router.post('/store-auth/login-verify', asyncHandler(storeLoginVerified))
+
+router.post('/store-auth/refresh-token', asyncHandler(refreshAccessToken))
 
 // // Protected Routes
 router.get("/store-auth/profile", common.tokenmiddleware, asyncHandler(storeProfile));

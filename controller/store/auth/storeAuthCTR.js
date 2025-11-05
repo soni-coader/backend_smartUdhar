@@ -1,12 +1,30 @@
 const path = require("path");
 
-const storeModel = require(path.join(__dirname,"../../../models/store/auth/store"));
+const storeModel = require(path.join(__dirname, "../../../models/store/auth/store"));
 
 const jwt = require("jsonwebtoken");
 const jwt_secret = process.env.JWT_TOKEN_SECRET;
+const REFRESH_JWT_TOKEN_SECRET = process.env.REFRESH_JWT_TOKEN_SECRET;
 
 const moment = require("moment-timezone");
 const { log } = require("console");
+
+// helper function to generate tokens
+const generateTokens = (store) => {
+  const accessToken = jwt.sign(
+    { _id: store._id },
+    jwt_secret,
+    { expiresIn: "2d" }  // short-lived
+  );
+
+  const refreshToken = jwt.sign(
+    { _id: store._id },
+    REFRESH_JWT_TOKEN_SECRET,
+    { expiresIn: "8d" } // long-lived
+  );
+
+  return { accessToken, refreshToken };
+};
 
 
 // Store Registration
@@ -26,8 +44,8 @@ const storeRegistration = async (req, res) => {
         .status(400)
         .json({ status: "failed", message: "Mobile already exists" });
     }
-   const mobile_otp = Math.floor(100000 + Math.random() * 900000).toString();
-     
+    const mobile_otp = Math.floor(100000 + Math.random() * 900000).toString();
+
     const newStore = await new storeModel({
       mobile,
       mobile_otp,
@@ -36,12 +54,12 @@ const storeRegistration = async (req, res) => {
 
     // send otp for registration verification
     // // sendMobileVerification(otp,newStore);
- 
+
 
     return res.status(201).json({
       status: "success",
       message: "Store Registration Successful",
-      mobile_otp:mobile_otp,
+      mobile_otp: mobile_otp,
       store: { id: newStore._id, email: newStore.email },
     });
   } catch (error) {
@@ -83,9 +101,9 @@ const storeVerificationByMobileOTP = async (req, res) => {
     }
 
     // Check if OTP is expired (older than 2 days)
-    const createdAt = moment(mobileStore.created_at).tz("Asia/Kolkata");
+    const updated_at = moment(mobileStore.updated_at).tz("Asia/Kolkata");
     const now = moment().tz("Asia/Kolkata");
-    const diffInDays = now.diff(createdAt, "days");
+    const diffInDays = now.diff(updated_at, "days");
 
     if (diffInDays > 2) {
       return res.status(400).json({
@@ -102,18 +120,25 @@ const storeVerificationByMobileOTP = async (req, res) => {
       });
     }
 
-    const payload = { _id: mobileStore._id };
-    const token = jwt.sign(payload, jwt_secret, { expiresIn: "2h" });
-
+    const { accessToken, refreshToken } = generateTokens(mobileStore);
+  // 5️⃣ Verify fingerprint (from frontend header)
+    const fingerprint = req.headers["x-device-fingerprint"]; // sent by frontend
+    if (!fingerprint) {
+      return res.status(401).send("unauthorized - missing device fingerprint");
+    }
     // OTP is valid and within time limit
     mobileStore.is_verified = true;
     mobileStore.mobile_otp = "";
+    // store refresh token in DB
+    mobileStore.refreshToken = refreshToken;
+    mobileStore.deviceFingerprint = fingerprint;
     await mobileStore.save();
 
     return res.status(200).json({
       status: "success",
       message: "Mobile number verified successfully",
-      token,
+      token: accessToken,
+      refreshToken,
     });
   } catch (error) {
     console.error(error);
@@ -149,20 +174,20 @@ const storeLoginOTP = async (req, res) => {
     //     .json({ status: "failed", message: "Your account is not verified" });
     // }
 
-    
+
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
     // code to send mobile otp
     // sendMobiileVerification(otp,store);
-    
+
     // OTP is valid and within time limit
     store.mobile_otp = otp;
     await store.save();
 
     return res.status(201).json({
-        status: "success",
-        mobile_otp:otp,
-        message: "OTP Sent to mobile number"        
+      status: "success",
+      mobile_otp: otp,
+      message: "OTP Sent to mobile number"
     });
 
 
@@ -192,21 +217,30 @@ const storeLoginVerified = async (req, res) => {
         .status(404)
         .json({ status: "failed", message: "Invalid Data" });
     }
-     
+    
+   
 
-    const payload = { _id: store._id };
-    const token = jwt.sign(payload, jwt_secret, { expiresIn: "2h" });
+    const { accessToken, refreshToken } = generateTokens(store);
 
+    // verify fingerprint (from frontend header)
+    const fingerprint = req.headers["x-device-fingerprint"];
+    if (!fingerprint) {
+      return res.status(401).send("unauthorized - missing device fingerprint");
+    }
     store.mobile_otp = "";
     store.lastLogin = new Date().toString();
+    // store refresh token in DB
+    store.refreshToken = refreshToken;
+    store.deviceFingerprint = fingerprint;
     await store.save();
 
     return res.status(200).json({
       status: "success",
       message: "Login successful",
-      token,
-      store_id:store._id,
-      storeProfile_id:store.storeProfile_id,
+      token: accessToken,
+      refreshToken,
+      store_id: store._id,
+      storeProfile_id: store.storeProfile_id,
     });
   } catch (error) {
     console.error(error);
@@ -216,9 +250,59 @@ const storeLoginVerified = async (req, res) => {
   }
 };
 
+
+const refreshAccessToken = async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+    if (!refreshToken) {
+      return res.status(401).json({ message: "Refresh token missing" });
+    }
+
+    const decoded = jwt.verify(refreshToken, REFRESH_JWT_TOKEN_SECRET);
+    // 👇 Convert timestamps to readable date/time
+    const issuedAt = new Date(decoded.iat * 1000);
+    const expiresAt = new Date(decoded.exp * 1000);
+
+    console.log("📅 Issued At:", issuedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
+    console.log("⏰ Expires At:", expiresAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
+    console.log("🆔 Store ID from Token:", decoded._id);
+    const store = await storeModel.findById(decoded._id);
+    console.log(store);
+    console.log("client Refresh Token:",refreshToken);
+    if (!store) {
+      return res.status(403).json({ message: "Invalid refresh token" });
+    }
+
+    if(store.refreshToken !== refreshToken){
+      return res.status(403).json({ message: "Refresh token mismatch" });
+    }
+
+    // generate new tokens
+    const { accessToken, refreshToken: newRefreshToken } = generateTokens(store);
+
+    // update DB with new refresh token
+    store.refreshToken = newRefreshToken;
+    //verfiy fingerprint (from frontend header)
+    const fingerprint = req.headers["x-device-fingerprint"];
+    if (!fingerprint) {
+      return res.status(401).send("unauthorized - missing device fingerprint");
+    }
+    store.deviceFingerprint = fingerprint;
+    await store.save();
+
+    return res.json({ accessToken, refreshToken: newRefreshToken });
+  } catch (err) {
+    console.error(err);
+    return res.status(403).json({ message: "Invalid or expired refresh token" });
+  }
+};
+
+
+
+
 const storeProfile = async (req, res) => {
   try {
-    const store = await storeModel.findById({id:req.store_id});
+    const store = await storeModel.findById({ id: req.store_id });
     return res.status(200).json({
       status: "success",
       message: "Data fetch successful",
@@ -234,14 +318,14 @@ const storeProfile = async (req, res) => {
 
 const storeProfileByNumber = async (req, res) => {
   try {
-    const store = await storeModel.find({mobile:req.body.mobile});
-    
+    const store = await storeModel.find({ mobile: req.body.mobile });
+
     return res.status(200).json({
       status: "success",
       message: "Data fetch successful",
       store,
     });
-    
+
   } catch (error) {
     console.error(error);
     return res
@@ -253,15 +337,16 @@ const storeProfileByNumber = async (req, res) => {
 // Store Logout, to logout clear token at client side
 const storeLogout = async (req, res) => {
   try {
-    return res.status(200).json({
-      status: "success",
-      message: "Logout successful (client should clear token)",
-    });
-  } catch (error) {
-    console.error(error);
-    return res
-      .status(500)
-      .json({ status: "failed", message: "Unable to logout" });
+    // or get from req.store_id
+    const store = await storeModel.findById({ _id: req.store_id });
+    if (!store) return res.status(404).json({ message: "User not found" });
+
+    store.refreshToken = null; // remove stored refresh token
+    await store.save();
+
+    res.json({ message: "Logged out successfully" });
+  } catch (err) {
+    res.status(500).json({ message: "Logout failed" });
   }
 };
 
@@ -271,7 +356,7 @@ const updateStore = async (req, res) => {
     const { id } = req.params; // store id from URL
     const updateData = req.body; // updated fields
 
-     
+
 
     // Perform update
     const updatedStore = await storeModel.findByIdAndUpdate(id, updateData, {
@@ -279,7 +364,7 @@ const updateStore = async (req, res) => {
       runValidators: true, // validate data before saving
     });
 
-  
+
 
     // If store not found
     if (!updatedStore) {
@@ -312,6 +397,7 @@ module.exports = {
   storeVerificationByMobileOTP,
   storeLoginOTP,
   storeLoginVerified,
+  refreshAccessToken,
 
   storeProfile,
   storeProfileByNumber,

@@ -245,10 +245,14 @@ const getAllProducts = async (req, res) => {
     const page = parseInt(req.query?.page) || 1;
     const limit = parseInt(req.query?.limit) || 10;
     const skip = (page - 1) * limit;
+    const product_type = req.query?.product_type || '';
 
     // Build filter
     const filter = { store_id, storeProfile_id };
-
+    if(product_type){
+      filter.product_type = product_type;
+    }
+      
     // Optional date range filter
     if (req.query.startDate || req.query.endDate) {
       filter.created_at = {};
