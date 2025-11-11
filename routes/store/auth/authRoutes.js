@@ -28,7 +28,7 @@ router.post("/store-auth/verification", asyncHandler(storeVerificationByMobileOT
 router.post('/store-auth/login-otp', asyncHandler(storeLoginOTP))
 router.post('/store-auth/login-verify', asyncHandler(storeLoginVerified))
 
-router.post('/store-auth/refresh-token', asyncHandler(refreshAccessToken))
+router.post('/store-auth/refresh-token/:refreshToken', asyncHandler(refreshAccessToken))
 
 // // Protected Routes
 router.get("/store-auth/profile", common.tokenmiddleware, asyncHandler(storeProfile));

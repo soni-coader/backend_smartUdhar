@@ -14,7 +14,7 @@ const generateTokens = (store) => {
   const accessToken = jwt.sign(
     { _id: store._id },
     jwt_secret,
-    { expiresIn: "2d" }  // short-lived
+    { expiresIn: "2h" }  // short-lived
   );
 
   const refreshToken = jwt.sign(
@@ -129,7 +129,7 @@ const storeVerificationByMobileOTP = async (req, res) => {
     // OTP is valid and within time limit
     mobileStore.is_verified = true;
     mobileStore.mobile_otp = "";
-    // store refresh token in DB
+    // store refresh and fingerpirnt token in DB
     mobileStore.refreshToken = refreshToken;
     mobileStore.deviceFingerprint = fingerprint;
     await mobileStore.save();
@@ -229,7 +229,7 @@ const storeLoginVerified = async (req, res) => {
     }
     store.mobile_otp = "";
     store.lastLogin = new Date().toString();
-    // store refresh token in DB
+    // store refresh and fingerpirnt token in DB
     store.refreshToken = refreshToken;
     store.deviceFingerprint = fingerprint;
     await store.save();
@@ -253,22 +253,22 @@ const storeLoginVerified = async (req, res) => {
 
 const refreshAccessToken = async (req, res) => {
   try {
-    const { refreshToken } = req.body;
+    const { refreshToken } = req.params;
     if (!refreshToken) {
       return res.status(401).json({ message: "Refresh token missing" });
     }
 
     const decoded = jwt.verify(refreshToken, REFRESH_JWT_TOKEN_SECRET);
     // 👇 Convert timestamps to readable date/time
-    const issuedAt = new Date(decoded.iat * 1000);
-    const expiresAt = new Date(decoded.exp * 1000);
+    // const issuedAt = new Date(decoded.iat * 1000);
+    // const expiresAt = new Date(decoded.exp * 1000);
 
-    console.log("📅 Issued At:", issuedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
-    console.log("⏰ Expires At:", expiresAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
-    console.log("🆔 Store ID from Token:", decoded._id);
+    // console.log("📅 Issued At:", issuedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
+    // console.log("⏰ Expires At:", expiresAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
+    // console.log("🆔 Store ID from Token:", decoded._id);
     const store = await storeModel.findById(decoded._id);
     console.log(store);
-    console.log("client Refresh Token:",refreshToken);
+    console.log("client Refresh Token coming : ",refreshToken);
     if (!store) {
       return res.status(403).json({ message: "Invalid refresh token" });
     }
@@ -278,10 +278,13 @@ const refreshAccessToken = async (req, res) => {
     }
 
     // generate new tokens
-    const { accessToken, refreshToken: newRefreshToken } = generateTokens(store);
+    const { accessToken } = generateTokens(store);
 
     // update DB with new refresh token
-    store.refreshToken = newRefreshToken;
+    console.log("accessToken : ",accessToken);
+    // console.log("newRefreshToken : ",newRefreshToken);
+    // store.accessToken = accessToken;
+    // store.refreshToken = newRefreshToken;
     //verfiy fingerprint (from frontend header)
     const fingerprint = req.headers["x-device-fingerprint"];
     if (!fingerprint) {
@@ -290,7 +293,7 @@ const refreshAccessToken = async (req, res) => {
     store.deviceFingerprint = fingerprint;
     await store.save();
 
-    return res.json({ accessToken, refreshToken: newRefreshToken });
+    return res.json({ accessToken, refreshToken});
   } catch (err) {
     console.error(err);
     return res.status(403).json({ message: "Invalid or expired refresh token" });

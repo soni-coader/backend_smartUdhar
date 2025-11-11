@@ -9,6 +9,11 @@ const axios = require("axios");
 const path = require("path");
 const common = require("./helper/common");
 
+//cron job
+// index.js
+require("./helper/cronejob.js");
+
+
 // store routes
 const storeRoutes = require('./routes/store/auth/authRoutes');
 const storeProfileRoutes = require('./routes/store/profile/profileRoutes');// business routes

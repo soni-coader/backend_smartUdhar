@@ -36,15 +36,15 @@ exports.tokenmiddleware = async (req, res, next) => {
 
     // If store already has fingerprint, verify it
     if (store.deviceFingerprint && store.deviceFingerprint !== fingerprint) {
-      console.warn(`⚠️ Device fingerprint mismatch for user ${store._id}`);
+      console.warn(`⚠️ Device fingerprint mismatch for user ${store._id} ${store.deviceFingerprint} ${fingerprint}`);
       return res.status(401).send("unauthorized - device not recognized");
     }
 
     // Optionally store fingerprint if not yet set (first login/device)
-    if (!store.deviceFingerprint) {
-      store.deviceFingerprint = fingerprint;
-      await store.save();
-    }
+    // if (!store.deviceFingerprint) {
+    //   store.deviceFingerprint = fingerprint;
+    //   await store.save();
+    // }
 
     // 6️⃣ Attach store_id to req for later use
     req.store_id = decoded._id;

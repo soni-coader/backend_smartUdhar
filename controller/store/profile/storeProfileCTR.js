@@ -156,6 +156,52 @@ const updateProfile = async (req, res) => {
   }
 };
 
+// update total_amount in profile 0 for all user
+const resetTodayCollection = async () => {
+  try {
+    const result = await Profile.updateMany(
+      {},
+      { $set: { today_collection: 0 } },
+      { runValidators: true }
+    );
+
+    console.log(`✅ Reset ${result.modifiedCount} profiles.`);
+    return result;
+  } catch (err) {
+    console.error("❌ Error resetting today_collection:", err);
+    throw err;
+  }
+};
+
+const updateTodayAmount = async (req, res) => {
+  try {
+    // ✅ Reset 'today_collection' for ALL rows
+    const result =  await resetTodayCollection();
+
+    if (result.modifiedCount === 0) {
+      return res.status(404).json({
+        status: "failed",
+        message: "No profiles found or already reset.",
+      });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: "All profiles reset successfully at midnight.",
+      data: result,
+    });
+  } catch (err) {
+    console.error("Error resetting today_collection:", err);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+};
+
+
+
+
 const findProfileById = async (req, res) => {
   try {
     const profileId = req.params.id;
@@ -268,6 +314,8 @@ const deleteProfileById = async (req, res) => {
 module.exports = {
   createProfile,
   updateProfile,
+  updateTodayAmount,
+  resetTodayCollection,
   findProfileById,
   findAllProfiles,
   deleteProfileById,
