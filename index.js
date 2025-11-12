@@ -9,6 +9,9 @@ const axios = require("axios");
 const path = require("path");
 const common = require("./helper/common");
 
+// Swagger documentation
+const { swaggerUi, swaggerSpec } = require('./config/swagger');
+
 //cron job
 // index.js
 require("./helper/cronejob.js");
@@ -76,7 +79,24 @@ app.use(
 
 app.get("/", (req, res) => res.send("Express on Vercel"));
 
+// Swagger API Documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+  customCss: '.swagger-ui .topbar { display: none }',
+  customSiteTitle: "Udhar Backend API Documentation",
+  customCssUrl: false,
+  swaggerOptions: {
+    persistAuthorization: true,
+    displayRequestDuration: true,
+    filter: true,
+    tryItOutEnabled: true
+  }
+}));
 
+// Serve swagger.json
+app.get('/api-docs.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.send(swaggerSpec);
+});
 
 // Load store Routes
 app.use(storeRoutes)
