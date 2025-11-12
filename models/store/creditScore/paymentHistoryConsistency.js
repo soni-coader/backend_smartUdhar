@@ -10,7 +10,7 @@ const paymentHistoryConsistencySchema = new mongoose.Schema({
   },
   customer_id: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "Customer",
+    ref: "customer",
     required: true,
   },
   amount: { type: Number, default: 0 },
@@ -22,10 +22,20 @@ const paymentHistoryConsistencySchema = new mongoose.Schema({
     required: true,
   },
   currentPayment: { type: Number, default: 0 },
-  PurchasHistory: { type: Number,default: 0 },
-  PaymentReminder: { type: Number,default: 0 },
-  VendorAdjustment: { type: Number,default: 0 },
+  PurchasHistory: { type: Number, default: 0 },
+  PaymentReminder: { type: Number, default: 0 },
+  VendorAdjustment: { type: Number, default: 0 },
   totalCreditScore: { type: Number, default: 0 },
+  store_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "store",
+    required: true,
+  },
+  storeProfile_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "storeProfile",
+    required: true,
+  },
   dueDate: {
     type: Date,
     required: true,

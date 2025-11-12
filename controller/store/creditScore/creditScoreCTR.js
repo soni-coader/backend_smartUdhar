@@ -58,9 +58,9 @@ async function PaymentHistoryGroup02(customerId) {
 
   // Calculate consistency %
   const consistency = (scoreOne / totalRecords) * 100;
-  if(consistency  >= 85){
+  if (consistency >= 85) {
     return 20; // Perfect (100% on-time)
-  }else if (consistency >= 75) {
+  } else if (consistency >= 75) {
     return 20; // High (75%+ on-time)
   } else if (consistency >= 50) {
     return 10; // Medium (50–74%)
@@ -81,7 +81,9 @@ async function savePaymentHistory(
   VendorAdjustment,
   totalCreditScore,
   amount,
-  note
+  note,
+  store_id,
+  storeProfile_id,
 ) {
   const history = new PaymentHistoryConsistency({
     invoice_id: invoiceId,
@@ -94,6 +96,8 @@ async function savePaymentHistory(
     PaymentReminder,
     VendorAdjustment,
     totalCreditScore,
+    store_id,
+    storeProfile_id,
     amount,
     note,
   });
@@ -109,7 +113,9 @@ function VenderAjustmentGroup04() {
   return 10;
 }
 
+async function getAllCreditScores() {
 
+}
 module.exports = {
   calculateGroup01,
   savePaymentHistory,

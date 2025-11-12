@@ -253,6 +253,8 @@ const createInvoice = async (req, res) => {
       totalCreditScore,
       amount,
       note,
+      invoiceData.store_id,
+      invoiceData.storeProfile_id,
       session
     );
 
@@ -567,6 +569,8 @@ const paidMilestones = async (req, res) => {
                 totalCreditScore,
                 amount,
                 note,
+                updatedInvoice.store_id,
+                updatedInvoice.storeProfile_id,
               );
 
               // update customer score
@@ -1225,7 +1229,7 @@ const dashboardExport = async (req, res) => {
       if (status && status.toLowerCase() === "cash") {
         paidSum += invoice.total || 0;
       } else if (status && status.toLowerCase() === "debt") {
-         paidSum += invoice.totalReceived || 0;
+        paidSum += invoice.totalReceived || 0;
         const milestones = invoice.milestones || [];
         if (!milestones || milestones.length === 0) {
           res
@@ -1346,6 +1350,36 @@ const paymentHistory = async (req, res) => {
 };
 
 
+// payment history functions
+const AllTransaction = async (req, res) => {
+  try {
+    const { store_id, storeProfile_id } = req.params;
+    const { sortOrder = "desc" } = req.query; // user can send ?sortOrder=asc or ?sortOrder=desc
+
+    const sortDirection = sortOrder === "asc" ? 1 : -1;
+
+    const paymentHistories = await paymentHistoryConsistency
+      .find({ store_id, storeProfile_id })
+      .populate("invoice_id")     // populate all invoice fields
+      .populate("customer_id")    // populate all customer fields
+      .sort({ createdAt: sortDirection });
+
+    return res.status(200).json({
+      status: "success",
+      message: `Payment Histories fetched successfully in ${sortOrder.toUpperCase()} order`,
+      data: paymentHistories,
+    });
+  } catch (error) {
+    console.error("Fetch Payment Histories Error:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal Server Error",
+      error: error.message,
+    });
+  }
+};
+
+
 module.exports = {
   createInvoice,
   updateInvoice,
@@ -1360,4 +1394,5 @@ module.exports = {
   dashboardExport,
   updateLowStockAlert,
   paymentHistory,
+  AllTransaction,
 };

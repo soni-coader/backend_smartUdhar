@@ -267,8 +267,8 @@ const refreshAccessToken = async (req, res) => {
     // console.log("⏰ Expires At:", expiresAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
     // console.log("🆔 Store ID from Token:", decoded._id);
     const store = await storeModel.findById(decoded._id);
-    console.log(store);
-    console.log("client Refresh Token coming : ",refreshToken);
+    // console.log(store);
+    // console.log("client Refresh Token coming : ",refreshToken);
     if (!store) {
       return res.status(403).json({ message: "Invalid refresh token" });
     }
@@ -281,7 +281,7 @@ const refreshAccessToken = async (req, res) => {
     const { accessToken } = generateTokens(store);
 
     // update DB with new refresh token
-    console.log("accessToken : ",accessToken);
+    // console.log("accessToken : ",accessToken);
     // console.log("newRefreshToken : ",newRefreshToken);
     // store.accessToken = accessToken;
     // store.refreshToken = newRefreshToken;

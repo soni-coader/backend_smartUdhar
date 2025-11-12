@@ -28,7 +28,7 @@ const createCustomer = async (req, res) => {
     const requiredFields = {
       name,
       mobile,
-      email,     
+      email,
       store_id,
       storeProfile_id,
     };
@@ -110,7 +110,7 @@ const updateCustomer = async (req, res) => {
     });
   } catch (error) {
     console.error("Update error:", error);
-    res.status(500).json({ success: false, message: "Server error"+error.message });
+    res.status(500).json({ success: false, message: "Server error" + error.message });
   }
 };
 
@@ -219,7 +219,11 @@ const getAllCustomers = async (req, res) => {
 
 const uploadExcelData = async (req, res) => {
   try {
-    const inserted = req.excelData;
+    const inserted = Array.isArray(req.excelData[0])
+      ? req.excelData.flat()
+      : req.excelData;
+    // console.log(inserted);
+
     if (inserted.length >= 50) {
       return res
         .status(500)
@@ -307,7 +311,7 @@ const exportCustomersToExcel = async (req, res) => {
   }
 };
 
-const   searchCustomer = async (req, res) => {
+const searchCustomer = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
     const { name, mobile } = req.query;
