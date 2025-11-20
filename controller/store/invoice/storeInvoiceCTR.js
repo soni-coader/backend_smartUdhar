@@ -288,29 +288,35 @@ const createInvoice = async (req, res) => {
 const getAllInvoices = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    const { page = 1, limit = 10, startDate, endDate } = req.query;
+    const { page = 1, limit = 10, startDate, endDate, searchQuery } = req.query;
 
     const pageInt = parseInt(page);
     const limitInt = parseInt(limit);
     const skip = (pageInt - 1) * limitInt;
 
-    // Build filter
     const filter = { store_id, storeProfile_id };
 
-    // Optional createdAt date range filter
+    // 🔍 Search filter
+    if (searchQuery) {
+      const q = searchQuery.trim();
+      filter.$or = [
+        { name: { $regex: q, $options: "i" } },
+        { phone: { $regex: q, $options: "i" } },
+        { invoiceId: { $regex: q, $options: "i" } }
+      ];
+    }
+
+    // 📅 Date range
     if (startDate || endDate) {
       filter.createdAt = {};
-      if (startDate) {
-        filter.createdAt.$gte = new Date(startDate);
-      }
+      if (startDate) filter.createdAt.$gte = new Date(startDate);
       if (endDate) {
         const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999); // include whole end date
+        end.setHours(23, 59, 59, 999);
         filter.createdAt.$lte = end;
       }
     }
 
-    // Fetch invoices + total count
     const [invoices, totalCount] = await Promise.all([
       Invoice.find(filter)
         .sort({ createdAt: -1 })
@@ -325,8 +331,9 @@ const getAllInvoices = async (req, res) => {
       total: totalCount,
       currentPage: pageInt,
       totalPages: Math.ceil(totalCount / limitInt),
-      data: invoices, // keep response array as "data"
+      data: invoices,
     });
+
   } catch (error) {
     console.error("Fetch Invoices Error:", error);
     return res.status(500).json({
@@ -1354,19 +1361,88 @@ const paymentHistory = async (req, res) => {
 const AllTransaction = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    const { sortOrder = "desc" } = req.query; // user can send ?sortOrder=asc or ?sortOrder=desc
+    const {
+      sortOrder = "desc",
+      page = 1,
+      limit = 10,
+      customerName,
+      paymentStatus,
+      invoiceId,
+      startDate,
+      endDate,
+    } = req.query;
 
     const sortDirection = sortOrder === "asc" ? 1 : -1;
+    const skip = (page - 1) * limit;
 
-    const paymentHistories = await paymentHistoryConsistency
-      .find({ store_id, storeProfile_id })
-      .populate("invoice_id")     // populate all invoice fields
-      .populate("customer_id")    // populate all customer fields
-      .sort({ createdAt: sortDirection });
+    // -----------------------------------------
+    // 🔍 FILTERS
+    // -----------------------------------------
+    let filter = {
+      store_id,
+      storeProfile_id,
+    };
+
+    // filter by submittedDate range
+    if (startDate || endDate) {
+      filter.submittedDate = {};
+
+      if (startDate) filter.submittedDate.$gte = new Date(startDate);
+      if (endDate) filter.submittedDate.$lte = new Date(endDate);
+    }
+
+
+
+    // -----------------------------------------
+    // QUERY + POPULATE + FILTERING (customerName + paymentStatus)
+    // -----------------------------------------
+    // Map frontend values to DB filter
+    let paymentFilter = {};
+
+    if (paymentStatus) {
+      if (paymentStatus === "Pending") {
+        // Pending → Pending + Partial
+        paymentFilter.paymentStatus = { $in: ["Pending", "Partial"] };
+      } else if (paymentStatus === "Paid") {
+        paymentFilter.paymentStatus = "Paid";
+      }
+    }
+
+    let paymentHistories = await paymentHistoryConsistency
+      .find(filter)
+      .populate({
+        path: "invoice_id",
+        match: {
+          ...paymentFilter,
+          ...(invoiceId
+            ? { invoiceId: { $regex: invoiceId, $options: "i" } }
+            : {}),
+        },
+      })
+      .populate({
+        path: "customer_id",
+        match: customerName
+          ? { name: { $regex: customerName, $options: "i" } }
+          : {},
+      })
+      .sort({ createdAt: sortDirection })
+      .skip(skip)
+      .limit(Number(limit));
+    // remove null results (due to populate match)
+    paymentHistories = paymentHistories.filter(
+      (item) => item.invoice_id && item.customer_id
+    );
+
+    // count total
+    const totalCount = await paymentHistoryConsistency.countDocuments(filter);
 
     return res.status(200).json({
       status: "success",
-      message: `Payment Histories fetched successfully in ${sortOrder.toUpperCase()} order`,
+      message: "Payment Histories fetched successfully",
+      currentPage: Number(page),
+      limit: Number(limit),
+      total: totalCount,
+      totalPages: Math.ceil(totalCount / limit),
       data: paymentHistories,
     });
   } catch (error) {
@@ -1378,6 +1454,7 @@ const AllTransaction = async (req, res) => {
     });
   }
 };
+
 
 
 module.exports = {

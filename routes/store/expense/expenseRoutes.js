@@ -7,6 +7,7 @@ const common = require("../../../helper/common");
 const exportToExcel = require("../../../middleware/expense/exportExcel");
 const exportToPDF = require("../../../middleware/expense/exportPDF");
 const uploadExcel = require("../../../middleware/expense/uploadExcelImage");
+const expenseExcelParser = require("../../../middleware/expense/expenseExcelParser");
 
 const {
   createExpense,
@@ -19,7 +20,7 @@ const {
   exportExpensesPDF,
   uploadExpenseExcelData
 } = require("../../../controller/store/expense/storeExpenseCTR");
-const expenseExcelParser = require("../../../middleware/expense/expenseExcelParser");
+
 
 /**
  * @swagger
@@ -35,7 +36,6 @@ const expenseExcelParser = require("../../../middleware/expense/expenseExcelPars
  *         required: true
  *         schema:
  *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
  *     requestBody:
  *       required: true
  *       content:
@@ -44,19 +44,30 @@ const expenseExcelParser = require("../../../middleware/expense/expenseExcelPars
  *             type: object
  *             required:
  *               - amount
- *               - category
+ *               - expenseCategory
  *               - store_id
  *               - storeProfile_id
  *             properties:
- *               amount:
- *                 type: number
- *               category:
- *                 type: string
- *               description:
- *                 type: string
  *               date:
  *                 type: string
  *                 format: date
+ *               expenseCategory:
+ *                 type: string
+ *               itemName:
+ *                 type: string
+ *               amount:
+ *                 type: number
+ *               vendorName:
+ *                 type: string
+ *               gstApplicable:
+ *                 type: boolean
+ *               gstPercentage:
+ *                 type: number
+ *                 nullable: true
+ *               paymentMode:
+ *                 type: string
+ *               notesOrBill:
+ *                 type: string
  *               store_id:
  *                 type: string
  *               storeProfile_id:
@@ -64,23 +75,14 @@ const expenseExcelParser = require("../../../middleware/expense/expenseExcelPars
  *               expenseImage:
  *                 type: string
  *                 format: binary
- *     responses:
- *       201:
- *         description: Expense created successfully
- *       400:
- *         description: Bad request
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
-// Protected Routes
 router.post(
   "/store-expense/create",
   common.tokenmiddleware,
   uploadExcel.single("expenseImage"),
   asyncHandler(createExpense)
 );
+
 
 /**
  * @swagger
@@ -106,20 +108,13 @@ router.post(
  *         required: true
  *         schema:
  *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
- *     responses:
- *       200:
- *         description: List of expenses retrieved successfully
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
 router.get(
   "/store-expense/find-all/:store_id/:storeProfile_id",
   common.tokenmiddleware,
   asyncHandler(getAllExpenses)
 );
+
 
 /**
  * @swagger
@@ -140,32 +135,39 @@ router.get(
  *         required: true
  *         schema:
  *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
  *     requestBody:
- *       required: true
  *       content:
  *         multipart/form-data:
  *           schema:
  *             type: object
  *             properties:
+ *               date:
+ *                 type: string
+ *                 format: date
+ *               expenseCategory:
+ *                 type: string
+ *               itemName:
+ *                 type: string
  *               amount:
  *                 type: number
- *               category:
+ *               vendorName:
  *                 type: string
- *               description:
+ *               gstApplicable:
+ *                 type: boolean
+ *               gstPercentage:
+ *                 type: number
+ *                 nullable: true
+ *               paymentMode:
+ *                 type: string
+ *               notesOrBill:
+ *                 type: string
+ *               store_id:
+ *                 type: string
+ *               storeProfile_id:
  *                 type: string
  *               expenseImage:
  *                 type: string
  *                 format: binary
- *     responses:
- *       200:
- *         description: Expense updated successfully
- *       404:
- *         description: Expense not found
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
 router.put(
   "/store-expense/update/:id",
@@ -173,6 +175,7 @@ router.put(
   uploadExcel.single("expenseImage"),
   asyncHandler(updateExpense)
 );
+
 
 /**
  * @swagger
@@ -193,22 +196,13 @@ router.put(
  *         required: true
  *         schema:
  *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
- *     responses:
- *       200:
- *         description: Expense deleted successfully
- *       404:
- *         description: Expense not found
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
 router.delete(
   "/store-expense/delete/:id",
   common.tokenmiddleware,
   asyncHandler(deleteExpense)
 );
+
 
 /**
  * @swagger
@@ -227,18 +221,6 @@ router.delete(
  *       - in: header
  *         name: x-device-fingerprint
  *         required: true
- *         schema:
- *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
- *     responses:
- *       200:
- *         description: Expense retrieved successfully
- *       404:
- *         description: Expense not found
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
 router.get(
   "/store-expense/findBy-id/:id",
@@ -246,11 +228,12 @@ router.get(
   asyncHandler(findExpenseById)
 );
 
+
 /**
  * @swagger
  * /store-expense/filter:
  *   post:
- *     summary: Filter expenses based on criteria
+ *     summary: Filter expenses
  *     tags: [Expenses]
  *     security:
  *       - bearerAuth: []
@@ -258,11 +241,7 @@ router.get(
  *       - in: header
  *         name: x-device-fingerprint
  *         required: true
- *         schema:
- *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
  *     requestBody:
- *       required: true
  *       content:
  *         application/json:
  *           schema:
@@ -280,13 +259,6 @@ router.get(
  *                 type: string
  *               storeProfile_id:
  *                 type: string
- *     responses:
- *       200:
- *         description: Filtered expenses retrieved successfully
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
 router.post(
   "/store-expense/filter",
@@ -294,11 +266,12 @@ router.post(
   asyncHandler(filterExpenses)
 );
 
+
 /**
  * @swagger
  * /store-expense/export-excel:
  *   get:
- *     summary: Export expenses to Excel file
+ *     summary: Export expenses into Excel
  *     tags: [Expenses]
  *     security:
  *       - bearerAuth: []
@@ -314,23 +287,7 @@ router.post(
  *       - in: header
  *         name: x-device-fingerprint
  *         required: true
- *         schema:
- *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
- *     responses:
- *       200:
- *         description: Excel file generated successfully
- *         content:
- *           application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
- *             schema:
- *               type: string
- *               format: binary
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
-// export excel
 router.get(
   "/store-expense/export-excel",
   common.tokenmiddleware,
@@ -338,11 +295,12 @@ router.get(
   exportToExcel
 );
 
+
 /**
  * @swagger
  * /store-expense/export-pdf:
  *   get:
- *     summary: Export expenses to PDF file
+ *     summary: Export expenses into PDF
  *     tags: [Expenses]
  *     security:
  *       - bearerAuth: []
@@ -358,21 +316,6 @@ router.get(
  *       - in: header
  *         name: x-device-fingerprint
  *         required: true
- *         schema:
- *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
- *     responses:
- *       200:
- *         description: PDF file generated successfully
- *         content:
- *           application/pdf:
- *             schema:
- *               type: string
- *               format: binary
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
 router.get(
   "/store-expense/export-pdf",
@@ -380,17 +323,20 @@ router.get(
   asyncHandler(exportExpensesPDF),
   exportToPDF
 );
- 
-// Excel upload route
+
+
+/* -------------------- Excel Upload -------------------- */
+
 const upload = multer({
   dest: path.join(__dirname, "../../../assets/uploadExpenseImage")
 });
+
 
 /**
  * @swagger
  * /store-expense/upload-excel:
  *   post:
- *     summary: Upload expenses from Excel file
+ *     summary: Upload Excel sheet with bulk expenses
  *     tags: [Expenses]
  *     security:
  *       - bearerAuth: []
@@ -398,11 +344,7 @@ const upload = multer({
  *       - in: header
  *         name: x-device-fingerprint
  *         required: true
- *         schema:
- *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
  *     requestBody:
- *       required: true
  *       content:
  *         multipart/form-data:
  *           schema:
@@ -413,21 +355,11 @@ const upload = multer({
  *               excelFile:
  *                 type: string
  *                 format: binary
- *                 description: Excel file containing expense data
- *     responses:
- *       200:
- *         description: Expenses uploaded successfully
- *       400:
- *         description: Bad request - Invalid file
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
  */
 router.post(
   "/store-expense/upload-excel",
-  common.tokenmiddleware, 
-  upload.single("excelFile"), 
+  common.tokenmiddleware,
+  upload.single("excelFile"),
   expenseExcelParser,
   uploadExpenseExcelData
 );

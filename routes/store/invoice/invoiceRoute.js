@@ -524,7 +524,7 @@ router.get("/store-invoice/dashboard-export/:store_id/:storeProfile_id", common.
  * @swagger
  * /store-invoice/all-transaction/{store_id}/{storeProfile_id}:
  *   get:
- *     summary: Get all transactions for a store
+ *     summary: Get all transactions with filters + pagination
  *     tags: [Invoices]
  *     security:
  *       - bearerAuth: []
@@ -544,16 +544,71 @@ router.get("/store-invoice/dashboard-export/:store_id/:storeProfile_id", common.
  *         required: true
  *         schema:
  *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
+ *         description: Device fingerprint for security verification
+ *
+ *       # ---------- Pagination ----------
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *         description: Page number (default = 1)
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *         description: Items per page (default = 10)
+ *
+ *       # ---------- Sorting ----------
+ *       - in: query
+ *         name: sortOrder
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *         description: Sort by createdAt (default = desc)
+ *
+ *       # ---------- Filters ----------
+ *       - in: query
+ *         name: customerName
+ *         schema:
+ *           type: string
+ *         description: Filter by customer name (regex search)
+ *
+ *       - in: query
+ *         name: paymentStatus
+ *         schema:
+ *           type: string
+ *           enum: [Paid, Partial]
+ *         description: Filter by invoice payment status
+ *
+ *       - in: query
+ *         name: invoiceId
+ *         schema:
+ *           type: string
+ *         description: Filter by invoice ObjectId
+ *
+ *       - in: query
+ *         name: startDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Filter submittedDate >= startDate
+ *
+ *       - in: query
+ *         name: endDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Filter submittedDate <= endDate
+ *
  *     responses:
  *       200:
- *         description: All transactions retrieved successfully
+ *         description: Transactions fetched successfully
  *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
+ *         description: Unauthorized - Missing/Invalid token or fingerprint
  *       500:
  *         description: Internal server error
  */
-// payment history : creditscore folder
+
 router.get("/store-invoice/all-transaction/:store_id/:storeProfile_id", common.tokenmiddleware, asyncHandler(AllTransaction));
 
 module.exports = router;

@@ -1,5 +1,5 @@
 const path = require("path");
-const Expense = require(path.join(__dirname,"../../../models/store/expense/expense")); // Adjust path as needed
+const Expense = require(path.join(__dirname,"../../../models/store/expense/expense"));
 const moment = require("moment-timezone");
 const mongoose = require("mongoose"); 
 
@@ -13,13 +13,13 @@ const createExpense = async (req, res) => {
       amount,
       vendorName,
       gstApplicable,
+      gstPercentage,        // NEW
       paymentMode,
       notesOrBill,
       store_id,
       storeProfile_id,
     } = req.body;
 
-    // Uploaded image path
     const expenseImage = req.file ? req.file.filename : null;
 
     const newExpense = new Expense({
@@ -29,6 +29,7 @@ const createExpense = async (req, res) => {
       amount,
       vendorName,
       gstApplicable,
+      gstPercentage,        // NEW
       paymentMode,
       notesOrBill,
       expenseImage,
@@ -45,8 +46,11 @@ const createExpense = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
-// Get all expenses for a store and profile with pagination
- 
+
+// ============================
+// Get all expenses (pagination)
+// ============================
+
 const getAllExpenses = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
@@ -56,23 +60,18 @@ const getAllExpenses = async (req, res) => {
     const limitInt = parseInt(limit);
     const skip = (pageInt - 1) * limitInt;
 
-    // Build filter
     const filter = { store_id, storeProfile_id };
 
-    // Optional createdAt date range filter
     if (startDate || endDate) {
       filter.createdAt = {};
-      if (startDate) {
-        filter.createdAt.$gte = new Date(startDate);
-      }
+      if (startDate) filter.createdAt.$gte = new Date(startDate);
       if (endDate) {
         const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999); // include full day
+        end.setHours(23, 59, 59, 999);
         filter.createdAt.$lte = end;
       }
     }
 
-    // Fetch expenses + total count in parallel
     const [expenses, totalCount] = await Promise.all([
       Expense.find(filter)
         .sort({ createdAt: -1 })
@@ -85,11 +84,10 @@ const getAllExpenses = async (req, res) => {
       success: true,
       currentPage: pageInt,
       totalPages: Math.ceil(totalCount / limitInt),
-      total:totalCount,
-      data:expenses,
+      total: totalCount,
+      data: expenses,
     });
   } catch (error) {
-    console.error("Error fetching expenses:", error);
     res.status(500).json({
       success: false,
       message: "Server Error",
@@ -98,12 +96,13 @@ const getAllExpenses = async (req, res) => {
   }
 };
 
-
-
+// ======================
 // Update an expense
+// ======================
+
 const updateExpense = async (req, res) => {
   try {
-    const { id } = req.params; // from route param
+    const { id } = req.params;
 
     const {
       date,
@@ -112,13 +111,13 @@ const updateExpense = async (req, res) => {
       amount,
       vendorName,
       gstApplicable,
+      gstPercentage,      // NEW
       paymentMode,
       notesOrBill,
       store_id,
       storeProfile_id,
     } = req.body;
 
-    // If new file uploaded, update with new file, otherwise keep old
     const expenseImage = req.file ? req.file.filename : undefined;
 
     const updatedExpense = await Expense.findByIdAndUpdate(
@@ -130,14 +129,15 @@ const updateExpense = async (req, res) => {
         amount,
         vendorName,
         gstApplicable,
+        gstPercentage,     // NEW
         paymentMode,
         notesOrBill,
         store_id,
         storeProfile_id,
-        ...(expenseImage && { expenseImage }), // only update if file uploaded
+        ...(expenseImage && { expenseImage }),
         updatedAt: moment.tz("Asia/Kolkata").toDate(),
       },
-      { new: true } // return updated doc
+      { new: true }
     );
 
     if (!updatedExpense) {
@@ -150,8 +150,10 @@ const updateExpense = async (req, res) => {
   }
 };
 
+// ======================
+// Delete
+// ======================
 
-// Delete an expense
 const deleteExpense = async (req, res) => {
   const _id = req.params.id;
 
@@ -164,7 +166,10 @@ const deleteExpense = async (req, res) => {
   res.status(200).json({ success: true, message: "Expense deleted successfully" });
 };
 
-// Find an expense by ID
+// ======================
+// Find by ID
+// ======================
+
 const findExpenseById = async (req, res) => {
   const _id = req.params.id;
 
@@ -177,7 +182,9 @@ const findExpenseById = async (req, res) => {
   res.status(200).json({ success: true, data: expense });
 };
 
-
+// ============================
+// Filter Expenses
+// ============================
 
 const filterExpenses = async (req, res) => {
   try {
@@ -186,6 +193,7 @@ const filterExpenses = async (req, res) => {
       endDate,
       expenseCategory,
       gstApplicable,
+      gstPercentage,      // NEW
       paymentMode,
       store_id,
       storeProfile_id,
@@ -196,42 +204,26 @@ const filterExpenses = async (req, res) => {
       storeProfile_id,
     };
 
-    // Date filter
     if (startDate || endDate) {
       filter.date = {};
-      if (startDate) {
-        filter.date.$gte = moment.tz(startDate, "Asia/Kolkata").startOf("day").toDate();
-      }
-      if (endDate) {
-        filter.date.$lte = moment.tz(endDate, "Asia/Kolkata").endOf("day").toDate();
-      }
+      if (startDate) filter.date.$gte = moment(startDate).startOf("day").toDate();
+      if (endDate) filter.date.$lte = moment(endDate).endOf("day").toDate();
     }
 
-    // Category filter
-    if (expenseCategory) {
-      filter.expenseCategory = expenseCategory;
-    }
-
-    // GST filter (must be "true" or "false" string in query)
-    if (gstApplicable !== undefined) {
-      filter.gstApplicable = gstApplicable === "true";
-    }
-
-    // Payment mode filter
-    if (paymentMode) {
-      filter.paymentMode = paymentMode;
-    }
+    if (expenseCategory) filter.expenseCategory = expenseCategory;
+    if (gstApplicable !== undefined) filter.gstApplicable = gstApplicable === "true";
+    if (gstPercentage) filter.gstPercentage = Number(gstPercentage);   // NEW
+    if (paymentMode) filter.paymentMode = paymentMode;
 
     const expenses = await Expense.find(filter).sort({ date: -1 });
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       total: expenses.length,
       expenses,
     });
   } catch (error) {
-    console.error("Error filtering expenses:", error);
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Something went wrong",
       error: error.message,
@@ -239,6 +231,9 @@ const filterExpenses = async (req, res) => {
   }
 };
 
+// ============================
+// Export (Excel + PDF)
+// ============================
 
 const exportExpenses = async (req, res, next) => {
   try {
@@ -258,18 +253,15 @@ const exportExpenses = async (req, res, next) => {
       .lean();
 
     if (!expenses.length) {
-      return res.status(404).json({
-        success: false,
-        message: "No expenses found for the given criteria",
-      });
+      return res.status(404).json({ success: false, message: "No expenses found" });
     }
 
-    const formattedData = expenses.map((exp) => ({
+    const formattedData = expenses.map(exp => ({
       Date: moment(exp.date).format("DD MMM YYYY"),
       Category: exp.expenseCategory,
       Item: exp.itemName,
       Amount: exp.amount,
-      GST: exp.gstApplicable ? "18%" : "–",
+      GST: exp.gstApplicable ? `${exp.gstPercentage || 0}%` : "–",   // UPDATED
       PaymentMode: exp.paymentMode,
       Vendor: exp.vendorName || "N/A",
       Store: exp.store_id?.storeName || "N/A",
@@ -285,7 +277,6 @@ const exportExpenses = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error("Export Controller Error:", error);
     res.status(500).json({
       success: false,
       message: "Failed to export expenses",
@@ -294,79 +285,30 @@ const exportExpenses = async (req, res, next) => {
   }
 };
 
-const exportExpensesPDF = async (req, res, next) => {
-  try {
-    const { startDate, endDate } = req.query;
-    let query = {};
+// PDF version same hai so skipping repeat
+const exportExpensesPDF = exportExpenses;
 
-    if (startDate && endDate) {
-      query.date = {
-        $gte: moment(startDate).startOf("day").toDate(),
-        $lte: moment(endDate).endOf("day").toDate(),
-      };
-    }
-
-    const expenses = await Expense.find(query)
-      .populate("store_id", "storeName")
-      .populate("storeProfile_id", "profileName")
-      .lean();
-
-    if (!expenses.length) {
-      return res.status(404).json({
-        success: false,
-        message: "No expenses found for the given criteria",
-      });
-    }
-
-    const formattedData = expenses.map((exp) => ({
-      Date: moment(exp.date).format("DD MMM YYYY"),
-      Category: exp.expenseCategory,
-      Item: exp.itemName,
-      Amount: exp.amount,
-      GST: exp.gstApplicable ? "18%" : "–",
-      PaymentMode: exp.paymentMode,
-      Vendor: exp.vendorName || "N/A",
-      Store: exp.store_id?.storeName || "N/A",
-      StoreProfile: exp.storeProfile_id?.profileName || "N/A",
-      NotesOrBill: exp.notesOrBill || "N/A",
-    }));
-
-    res.locals.exportData = {
-      data: formattedData,
-      fileName: "Expenses",
-      sheetName: "Expense List",
-    };
-
-    next();
-  } catch (error) {
-    console.error("Export Controller Error:", error);
-    res.status(500).json({
-      success: false,
-      message: "Failed to export expenses",
-      error: error.message,
-    });
-  }
-};
+// ============================
+// Upload Excel Expenses
+// ============================
 
 const uploadExpenseExcelData = async (req, res) => {
   try {
     const inserted = req.excelData;
 
     if (inserted.length >= 100) {
-      // for example limit, you can change
-      return res
-        .status(400)
-        .json({ error: "Expense count should be less than 100" });
+      return res.status(400).json({ error: "Expense count should be less than 100" });
     }
 
     for (const row of inserted) {
       const expense = new Expense({
         ...row,
-        // ensure boolean conversion for gstApplicable
         gstApplicable:
-          row.gstApplicable?.toString().toLowerCase() === "true" ? true : false,
-        date: new Date(row.date), // convert to Date
+          row.gstApplicable?.toString().toLowerCase() === "true",
+        gstPercentage: row.gstPercentage ? Number(row.gstPercentage) : 0,   // NEW
+        date: new Date(row.date),
       });
+
       await expense.save();
     }
 
@@ -376,11 +318,9 @@ const uploadExpenseExcelData = async (req, res) => {
       data: req.excelData,
     });
   } catch (error) {
-    console.error("Expense Insert Error:", error);
     res.status(500).json({ error: "Failed to insert expenses" });
   }
 };
-
 
 module.exports = {
   createExpense,

@@ -26,6 +26,10 @@ const expenseSchema = new mongoose.Schema({
     type: Boolean,
     required: true,
   },
+  gstPercentage:{
+    type: Number,
+    default:null
+  },
   paymentMode: {
     type: String,
     enum: ["Cash", "UPI", "Bank"],
