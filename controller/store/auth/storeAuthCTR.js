@@ -11,14 +11,18 @@ const { log } = require("console");
 
 // helper function to generate tokens
 const generateTokens = (store) => {
+
   const accessToken = jwt.sign(
-    { _id: store._id },
+    { _id: store._id,
+      storeProfile_id:store.storeProfile_id??"",
+     },
     jwt_secret,
     { expiresIn: "2h" }  // short-lived
   );
 
   const refreshToken = jwt.sign(
-    { _id: store._id },
+    { _id: store._id,
+      storeProfile_id:store.storeProfile_id, },
     REFRESH_JWT_TOKEN_SECRET,
     { expiresIn: "8d" } // long-lived
   );

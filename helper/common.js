@@ -17,11 +17,12 @@ exports.tokenmiddleware = async (req, res, next) => {
     }
 
     // 3️⃣ Decode & verify token
-    const decoded = jwt.verify(token, jwt_secret);
+    const decoded = jwt.verify(token, jwt_secret); 
+    
     if (!decoded || !decoded._id) {
       return res.status(401).send("unauthorized - invalid token");
     }
-
+   
     // 4️⃣ Fetch store from DB
     const store = await Store.findById(decoded._id);
     if (!store) {
@@ -34,18 +35,11 @@ exports.tokenmiddleware = async (req, res, next) => {
       return res.status(401).send("unauthorized - missing device fingerprint");
     }
 
-    // If store already has fingerprint, verify it
+    // If s 
     if (store.deviceFingerprint && store.deviceFingerprint !== fingerprint) {
       console.warn(`⚠️ Device fingerprint mismatch for user ${store._id} ${store.deviceFingerprint} ${fingerprint}`);
       return res.status(401).send("unauthorized - device not recognized");
     }
-
-    // Optionally store fingerprint if not yet set (first login/device)
-    // if (!store.deviceFingerprint) {
-    //   store.deviceFingerprint = fingerprint;
-    //   await store.save();
-    // }
-
     // 6️⃣ Attach store_id to req for later use
     req.store_id = decoded._id;
 
@@ -61,16 +55,4 @@ exports.tokenmiddleware = async (req, res, next) => {
   }
 };
 
-// 🔹 If you ever need to check token manually elsewhere
-exports.checktoken = (token) => {
-  try {
-    if (token.startsWith("Bearer ")) {
-      token = token.split(" ")[1];
-    }
-    const decoded = jwt.verify(token, jwt_secret);
-    return decoded._id;
-  } catch (err) {
-    console.error("JWT Verification Error:", err.message);
-    return null;
-  }
-};
+

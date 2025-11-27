@@ -10,6 +10,11 @@ const productSchema = new mongoose.Schema({
     required: true,
   },
   name: String,
+  hsn_number: {
+    type: String,
+    trim: true,
+    default: "",
+  },
   qty: Number,
   unit: String,
   price: Number,
@@ -25,6 +30,7 @@ const milestoneSchema = new mongoose.Schema({
   dueDate: Date,
   status: String,
   counted: { type: Boolean, default: false },
+  submittedDate: { type: Date, default: null },
 });
 
 // 🧾 Invoice schema

@@ -310,12 +310,12 @@ const searchProducts = async (req, res) => {
     };
 
     if (name) {
-      query.name = { $regex: name, $options: "i" }; // case-insensitive search
+      query.$or = [
+        { name: { $regex: name, $options: "iu" } },
+        { category: { $regex: name, $options: "iu" } },
+      ];
     }
-
-    if (category) {
-      query.category = { $regex: category, $options: "i" }; // case-insensitive search
-    }
+   
 
     const products = await Product.find(query).sort({ createdAt: -1 });
 

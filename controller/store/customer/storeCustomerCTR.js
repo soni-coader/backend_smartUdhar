@@ -14,7 +14,10 @@ const createCustomer = async (req, res) => {
       email,
       address,
       pin,
+      minidetails,
+      tehsil,
       city,
+      district,
       state,
       aadharCardNumber,
       panNumber,
@@ -23,6 +26,7 @@ const createCustomer = async (req, res) => {
       store_id,
       storeProfile_id,
     } = req.body;
+
 
     // Define required fields
     const requiredFields = {
@@ -50,8 +54,11 @@ const createCustomer = async (req, res) => {
       mobile,
       email,
       address,
+      minidetails,
+      tehsil,
       pin,
       city,
+      district,
       state,
       aadharCardNumber,
       panNumber,
@@ -326,16 +333,19 @@ const searchCustomer = async (req, res) => {
     let query = { store_id, storeProfile_id };
 
     if (name && name.trim()) {
-      const words = name.trim().split(/\s+/);
-      const regexConditions = words.map((word) => ({
-        name: { $regex: word, $options: "i" },
-      }));
-      query.$and = regexConditions;
-    }
+      const value = name.trim();
 
-    if (mobile && mobile.trim()) {
-      // exact match OR partial match
-      query.mobile = { $regex: mobile.trim(), $options: "i" };
+      const words = value.split(/\s+/);
+
+      // Name → AND inside + Mobile → OR with Name
+      const nameConditions = words.map((w) => ({
+        name: { $regex: w, $options: "i" }
+      }));
+
+      query.$or = [
+        { $and: nameConditions },                  // name must match all words
+        { mobile: { $regex: value, $options: "i" } } // mobile partial match
+      ];
     }
 
     const customers = await Customer.find(query);

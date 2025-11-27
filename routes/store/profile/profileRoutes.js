@@ -2,6 +2,7 @@ var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
 const common = require("../../../helper/common");
+const businessCreate = require("../../../helper/apiBasedChecking/businessCreate");
 
 const {
   createProfile,
@@ -104,7 +105,8 @@ router.get("/", function (req, res, next) {});
 // // Protected Routes
 router.post(
   "/store-business-profile/create",
-  common.tokenmiddleware,
+    uploadProfile.none(),
+  businessCreate.tokenmiddleware,
   uploadProfile.fields([
     { name: "businessLogo", maxCount: 1 },
     { name: "signatureImage", maxCount: 1 },

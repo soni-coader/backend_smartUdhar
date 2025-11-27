@@ -544,9 +544,11 @@ const paidMilestones = async (req, res) => {
 
         for (const m of updatedInvoice.milestones) {
           if (String(m.status || "").toLowerCase() === "paid" && !m.counted) {
-            m.counted = true;
-
             let currentDate = moment().tz("Asia/Kolkata").toDate();
+            m.counted = true;
+            m.submittedDate = currentDate;
+
+
             if (updatedInvoice.paymentMode === "debt") {
               let amount = m.amount || 0;
               let note = "debt";
@@ -1361,6 +1363,7 @@ const paymentHistory = async (req, res) => {
 const AllTransaction = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
+
     const {
       sortOrder = "desc",
       page = 1,
@@ -1372,88 +1375,123 @@ const AllTransaction = async (req, res) => {
       endDate,
     } = req.query;
 
-    const sortDirection = sortOrder === "asc" ? 1 : -1;
     const skip = (page - 1) * limit;
 
-    // -----------------------------------------
-    // 🔍 FILTERS
-    // -----------------------------------------
+    // -----------------------------
+    // BASE FILTER
+    // -----------------------------
     let filter = {
       store_id,
       storeProfile_id,
     };
 
-    // filter by submittedDate range
-    if (startDate || endDate) {
-      filter.submittedDate = {};
+    if (customerName) {
+      filter.name = { $regex: customerName, $options: "iu" };
+    }
 
-      if (startDate) filter.submittedDate.$gte = new Date(startDate);
-      if (endDate) filter.submittedDate.$lte = new Date(endDate);
+    if (invoiceId) {
+      filter.invoiceId = { $regex: invoiceId, $options: "i" };
     }
 
 
 
-    // -----------------------------------------
-    // QUERY + POPULATE + FILTERING (customerName + paymentStatus)
-    // -----------------------------------------
-    // Map frontend values to DB filter
-    let paymentFilter = {};
+ 
 
-    if (paymentStatus) {
-      if (paymentStatus === "Pending") {
-        // Pending → Pending + Partial
-        paymentFilter.paymentStatus = { $in: ["Pending", "Partial"] };
-      } else if (paymentStatus === "Paid") {
-        paymentFilter.paymentStatus = "Paid";
-      }
-    }
-
-    let paymentHistories = await paymentHistoryConsistency
-      .find(filter)
-      .populate({
-        path: "invoice_id",
-        match: {
-          ...paymentFilter,
-          ...(invoiceId
-            ? { invoiceId: { $regex: invoiceId, $options: "i" } }
-            : {}),
-        },
-      })
-      .populate({
-        path: "customer_id",
-        match: customerName
-          ? { name: { $regex: customerName, $options: "i" } }
-          : {},
-      })
-      .sort({ createdAt: sortDirection })
+    // -----------------------------
+    // FETCH INVOICES
+    // -----------------------------
+    const invoices = await Invoice.find(filter)
+      .select("_id invoiceId name milestones totalReceived paymentMode createdAt")
+      .sort({ createdAt: sortOrder === "asc" ? 1 : -1 })
       .skip(skip)
-      .limit(Number(limit));
-    // remove null results (due to populate match)
-    paymentHistories = paymentHistories.filter(
-      (item) => item.invoice_id && item.customer_id
-    );
+      .limit(parseInt(limit));
 
-    // count total
-    const totalCount = await paymentHistoryConsistency.countDocuments(filter);
+    // -----------------------------
+    // INJECT INITIAL PAYMENT MILESTONE
+    // -----------------------------
+    const updatedInvoices = invoices
+      .map((inv) => {
+        let milestones = [...inv.milestones];
 
-    return res.status(200).json({
-      status: "success",
-      message: "Payment Histories fetched successfully",
-      currentPage: Number(page),
+        if (inv.totalReceived && inv.totalReceived > 0) {
+          const alreadyAdded = milestones.some(
+            (m) => m.milestoneName === "Initial Payment"
+          );
+
+          if (!alreadyAdded) {
+            const now = new Date();
+
+            milestones.unshift({
+              milestoneName: "Initial Payment",
+              amount: inv.totalReceived,
+              paymentMode: inv.paymentMode,
+              dueDate: now,
+              submittedDate: now,
+              status: "Paid",
+              counted: true,
+            });
+          }
+        }
+
+        if (paymentStatus || (startDate && endDate)) {
+          milestones = milestones.filter((m) => {
+            const matchStatus = paymentStatus
+              ? m.status?.toLowerCase() === paymentStatus.toLowerCase()
+              : true;
+
+            const matchDate = (() => {
+              if (!startDate || !endDate) return true;
+
+              const start = new Date(startDate);
+              start.setHours(0, 0, 0, 0);
+
+              const end = new Date(endDate);
+              end.setHours(23, 59, 59, 999);
+
+              const due = new Date(m.dueDate);
+
+              return due >= start && due <= end;
+            })();
+
+
+            return matchStatus && matchDate;
+          });
+        }
+
+        return { ...inv._doc, milestones };
+      })
+      // 👉 object tabhi rakho jab milestone > 0
+      .filter((inv) => inv.milestones.length > 0);
+
+
+    // -----------------------------
+    // TOTAL COUNT (without skip/limit)
+    // -----------------------------
+    const total = await Invoice.countDocuments(filter);
+    if (updatedInvoices.length === 0) {
+      return res.json({
+        status: false,
+        total: 0,
+        page: Number(page),
+        limit: Number(limit),
+        data: [],
+      });
+    }
+
+    
+    res.json({
+      status: true,
+      total,
+      page: Number(page),
       limit: Number(limit),
-      total: totalCount,
-      totalPages: Math.ceil(totalCount / limit),
-      data: paymentHistories,
+      data: updatedInvoices,
     });
-  } catch (error) {
-    console.error("Fetch Payment Histories Error:", error);
-    return res.status(500).json({
-      status: "error",
-      message: "Internal Server Error",
-      error: error.message,
-    });
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ status: false, msg: "Server Error" });
   }
 };
+
 
 
 

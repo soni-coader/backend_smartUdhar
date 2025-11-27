@@ -39,7 +39,7 @@ router.get("/", function (req, res, next) { });
  *         required: true
  *         schema:
  *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
+ *         description: Device fingerprint for security verification
  *     requestBody:
  *       required: true
  *       content:
@@ -58,27 +58,44 @@ router.get("/", function (req, res, next) { });
  *                 example: "John Doe"
  *               mobile:
  *                 type: string
- *                 example: "1234567890"
+ *                 example: "9876543210"
  *               email:
  *                 type: string
  *                 format: email
  *                 example: "john@example.com"
  *               address:
  *                 type: string
- *               pin:
+ *                 example: "Street 12, Main Road"
+ *               minidetails:
  *                 type: string
+ *                 example: "Locality name"
+ *               tehsil:
+ *                 type: string
+ *                 example: "Tehsil name"
  *               city:
  *                 type: string
+ *                 example: "Mumbai"
+ *               district:
+ *                 type: string
+ *                 example: "Thane"
  *               state:
  *                 type: string
+ *                 example: "Mizoram"
+ *               pin:
+ *                 type: string
+ *                 example: "400001"
  *               aadharCardNumber:
  *                 type: string
+ *                 example: "78956987459"
  *               panNumber:
  *                 type: string
+ *                 example: "ABCDE1234F"
  *               companyName:
  *                 type: string
+ *                 example: "Booth Walsh Trading"
  *               gstNumber:
  *                 type: string
+ *                 example: "22AAAAA0000A1Z5"
  *               store_id:
  *                 type: string
  *               storeProfile_id:
@@ -86,30 +103,18 @@ router.get("/", function (req, res, next) { });
  *               image:
  *                 type: string
  *                 format: binary
- *                 description: Customer image file
+ *                 description: Customer image
  *     responses:
  *       201:
  *         description: Customer created successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: "Customer created successfully"
- *                 customer:
- *                   type: object
  *       400:
  *         description: Bad request - Missing required fields
  *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
+ *         description: Unauthorized - Invalid token or fingerprint
  *       500:
  *         description: Internal server error
  */
+
 // // Protected Routes
 router.post("/store-customer/create", common.tokenmiddleware, uploadCustomerImage.single("image"), asyncHandler(createCustomer));
 
@@ -204,7 +209,6 @@ router.get("/store-customer/find-all/:store_id/:storeProfile_id", common.tokenmi
  *         description: Internal server error
  */
 router.post("/store-customer/delete/:id", common.tokenmiddleware, asyncHandler(deleteCustomer));
-
 /**
  * @swagger
  * /store-customer/update:
@@ -219,11 +223,11 @@ router.post("/store-customer/delete/:id", common.tokenmiddleware, asyncHandler(d
  *         required: true
  *         schema:
  *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
+ *         description: Device fingerprint for security verification
  *     requestBody:
  *       required: true
  *       content:
- *         application/json:
+ *         multipart/form-data:
  *           schema:
  *             type: object
  *             required:
@@ -231,7 +235,8 @@ router.post("/store-customer/delete/:id", common.tokenmiddleware, asyncHandler(d
  *             properties:
  *               id:
  *                 type: string
- *                 description: Customer ID
+ *                 description: Customer ID to update
+ *                 example: "68ede4010669b26ff11585aa"
  *               name:
  *                 type: string
  *               mobile:
@@ -241,9 +246,15 @@ router.post("/store-customer/delete/:id", common.tokenmiddleware, asyncHandler(d
  *                 format: email
  *               address:
  *                 type: string
+ *               minidetails:
+ *                 type: string
+ *               tehsil:
+ *                 type: string
  *               pin:
  *                 type: string
  *               city:
+ *                 type: string
+ *               district:
  *                 type: string
  *               state:
  *                 type: string
@@ -255,31 +266,23 @@ router.post("/store-customer/delete/:id", common.tokenmiddleware, asyncHandler(d
  *                 type: string
  *               gstNumber:
  *                 type: string
+ *               image:
+ *                 type: string
+ *                 format: binary
+ *                 description: Upload new image (optional)
  *     responses:
  *       200:
  *         description: Customer updated successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: "Customer updated successfully"
- *                 customer:
- *                   type: object
  *       400:
- *         description: Bad request - Invalid ID or missing required fields
+ *         description: Invalid ID or missing fields
  *       404:
  *         description: Customer not found
  *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
+ *         description: Unauthorized - Token / Fingerprint missing
  *       500:
  *         description: Internal server error
  */
+
 router.put("/store-customer/update", common.tokenmiddleware, uploadAndReplaceImage, asyncHandler(updateCustomer));
 
 /**
