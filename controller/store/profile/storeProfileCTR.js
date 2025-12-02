@@ -101,6 +101,22 @@ const createProfile = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     const profileId = req.params.id;
+    const profile = await Profile.findById(profileId);
+
+    if (!profile) {
+      return res.status(404).json({
+        status: "failed",
+        message: "Profile not found",
+      });
+    }
+
+    // store check
+    if(profile.store_id != req.store_id){
+      return res.status(404).json({
+        status: "failed",
+        message: "not authorized user",
+      });
+    }
     const updateData = req.body;
 
     if (req.files) {
@@ -215,6 +231,14 @@ const findProfileById = async (req, res) => {
       });
     }
 
+    // store check
+    if(profile.store_id != req.store_id){
+      return res.status(404).json({
+        status: "failed",
+        message: "authorized user",
+      });
+    }
+
     return res.status(200).json({
       status: "success",
       message: "Profile retrieved successfully",
@@ -232,7 +256,14 @@ const findProfileById = async (req, res) => {
 // Find All Profiles
 const findAllProfiles = async (req, res) => {
   try {
-    const { store_id } = req.params;
+    const { store_id } = req.params;  
+    // store check
+    if(store_id != req.store_id){
+      return res.status(404).json({
+        status: "failed",
+        message: "authorized user",
+      });
+    }  
     const { page = 1, limit = 10, startDate, endDate } = req.query;
 
     const pageInt = parseInt(page);
@@ -287,6 +318,22 @@ const findAllProfiles = async (req, res) => {
 const deleteProfileById = async (req, res) => {
   try {
     const profileId = req.params.id;
+    const profile = await Profile.findById(profileId);
+
+    if (!profile) {
+      return res.status(404).json({
+        status: "failed",
+        message: "Profile not found",
+      });
+    }
+
+    // store check
+    if(profile.store_id != req.store_id){
+      return res.status(404).json({
+        status: "failed",
+        message: "authorized user",
+      });
+    }
 
     const deletedProfile = await Profile.findByIdAndDelete(profileId);
 

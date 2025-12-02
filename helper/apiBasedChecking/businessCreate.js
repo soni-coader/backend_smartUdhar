@@ -17,14 +17,14 @@ exports.tokenmiddleware = async (req, res, next) => {
     }
 
     // 3️⃣ Decode & verify token
-    const decoded = jwt.verify(token, jwt_secret); 
-    
+    const decoded = jwt.verify(token, jwt_secret);
+
     if (!decoded || !decoded._id) {
       return res.status(401).send("unauthorized - invalid token");
     }
-   
-    if(req.body.store_id != decoded._id){
-         return res.status(401).send("unauthorized - invalid token");
+
+    if (req.body.store_id != decoded._id) {
+      return res.status(401).send("unauthorized - mismatch token");
     }
 
     // 4️⃣ Fetch store from DB
@@ -32,7 +32,8 @@ exports.tokenmiddleware = async (req, res, next) => {
     if (!store) {
       return res.status(401).send("unauthorized - user not found");
     }
- 
+
+
     // 6️⃣ Attach store_id to req for later use
     req.store_id = decoded._id;
 

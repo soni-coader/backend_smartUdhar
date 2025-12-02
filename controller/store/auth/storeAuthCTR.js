@@ -270,7 +270,7 @@ const refreshAccessToken = async (req, res) => {
     // console.log("📅 Issued At:", issuedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
     // console.log("⏰ Expires At:", expiresAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
     // console.log("🆔 Store ID from Token:", decoded._id);
-    const store = await storeModel.findById(decoded._id);
+    const store = await storeModel.find({_id:decoded._id,refreshToken:refreshToken});
     // console.log(store);
     // console.log("client Refresh Token coming : ",refreshToken);
     if (!store) {

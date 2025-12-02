@@ -92,11 +92,20 @@ const updateProduct = async (req, res) => {
         .json({ success: false, message: "Invalid product ID" });
     }
 
-    const existingProduct = await Product.findById(_id);
+    const existingProduct = await Product.findById(_id);      
+
     if (!existingProduct) {
       return res
         .status(404)
         .json({ success: false, message: "Product not found" });
+    }
+
+    // store check
+    if(existingProduct.store_id != req.store_id){
+      return res.status(404).json({
+        status: "failed",
+        message: "authorized user",
+      });
     }
 
     // Save history
@@ -222,6 +231,14 @@ const findProductById = async (req, res) => {
     }
 
     const product = await Product.findById(_id);
+
+     // store check
+    if(product.store_id != req.store_id){
+      return res.status(404).json({
+        status: "failed",
+        message: "authorized user",
+      });
+    }
 
     if (!product) {
       return res

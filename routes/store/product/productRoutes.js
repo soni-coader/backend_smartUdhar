@@ -1,6 +1,7 @@
 var express = require("express");
 var router = express.Router();
 const common = require("../../../helper/common");
+// const businessCreate = require("../../../helper/apiBasedChecking/businessCreate");
 
 // middleware
 const asyncHandler = require("../../../middleware/async");
@@ -87,7 +88,7 @@ router.get("/", (req, res) => {
  */
 // Protected Product Routes
 router.post(
-  "/store-product/create",
+  "/store-product/create", 
   common.tokenmiddleware,
   uploadImage.single("product_image"),
   asyncHandler(createProduct)
