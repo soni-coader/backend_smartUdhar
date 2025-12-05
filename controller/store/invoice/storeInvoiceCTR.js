@@ -36,6 +36,7 @@ const {
   PaymentHistoryGroup02,
   PaymentReminderGroup03,
   VenderAjustmentGroup04,
+  deletePaymentHistory,
 } = require("../creditScore/creditScoreCTR");
 
 const moment = require("moment-timezone");
@@ -789,7 +790,7 @@ const deleteInvoice = async (req, res) => {
   try {
     const id = req.params.id;
 
-    // 🧾 Fetch the invoice with its products
+    // 🧾 Fetch invoice
     const invoice = await Invoice.findById(id).session(session);
     if (!invoice) {
       await session.abortTransaction();
@@ -800,15 +801,23 @@ const deleteInvoice = async (req, res) => {
       });
     }
 
-    // 🧮 Loop through products and restore their quantity
+    // 🧍 Validate customer
+    const customer = await Customer.findById(invoice.customerId).session(session);
+    if (!customer) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({
+        status: "error",
+        message: "Customer does not exist",
+      });
+    }
+
+    // 🔄 Restore product quantities
     for (const item of invoice.products) {
       const product = await Product.findById(item.productId).session(session);
+      if (!product) throw new Error(`Product not found: ${item.productId}`);
 
-      if (!product) {
-        throw new Error(`Product not found for ID: ${item.productId}`);
-      }
-
-      // 📜 Save product history before updating quantity
+      // Save product history
       await ProductHistory.create([{
         product_id: product._id,
         changes: {
@@ -821,26 +830,39 @@ const deleteInvoice = async (req, res) => {
         returned_quantity: item.qty,
       }], { session });
 
-      // 🔄 Update product quantity
+      // Update quantity
       product.quantity += item.qty;
       await product.save({ session });
     }
 
-    // ❌ Delete the invoice
+    // 💸 Payment History Delete + Amount Calculation
+    const { totalAmount, todayAmount } = await deletePaymentHistory(invoice._id, session);
+
+    // 🏪 Update Store Profile Collections
+    const storeProfile = await Profile.findById(invoice.storeProfile_id).session(session);
+
+    if (storeProfile) {
+      storeProfile.today_collection = Math.max(0, storeProfile.today_collection - todayAmount);
+      storeProfile.total_collection = Math.max(0, storeProfile.total_collection - totalAmount);
+
+      await storeProfile.save({ session });
+    }
+
+    // ❌ Delete invoice
     await Invoice.findByIdAndDelete(id).session(session);
 
-    // ✅ Commit the transaction
+    // ✅ Commit transaction
     await session.commitTransaction();
     session.endSession();
 
     return res.status(200).json({
       status: "success",
-      message: "Invoice deleted successfully, stock restored, and history saved.",
+      message: "Invoice deleted successfully, stock restored, payment history cleared.",
     });
-  } catch (error) {
-    console.error("Delete Invoice Error:", error);
 
-    // 🔙 Rollback all changes
+  } catch (error) {
+    console.log("Delete Invoice Error:", error);
+
     await session.abortTransaction();
     session.endSession();
 
@@ -1395,7 +1417,7 @@ const AllTransaction = async (req, res) => {
 
 
 
- 
+
 
     // -----------------------------
     // FETCH INVOICES
@@ -1478,7 +1500,7 @@ const AllTransaction = async (req, res) => {
       });
     }
 
-    
+
     res.json({
       status: true,
       total,

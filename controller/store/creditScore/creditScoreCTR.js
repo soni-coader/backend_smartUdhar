@@ -113,6 +113,30 @@ function VenderAjustmentGroup04() {
   return 10;
 }
 
+async function deletePaymentHistory(invoice_id, session) {
+  const histories = await PaymentHistoryConsistency.find({ invoice_id }).session(session);
+
+  if (!histories.length) return { totalAmount: 0, todayAmount: 0 };
+
+  // Total amount
+  const totalAmount = histories.reduce((sum, h) => sum + (h.amount || 0), 0);
+
+  // Today ka amount
+  const start = moment().tz("Asia/Kolkata").startOf("day").toDate();
+  const end = moment().tz("Asia/Kolkata").endOf("day").toDate();
+
+  const todayAmount = histories
+    .filter(h => h.submittedDate >= start && h.submittedDate <= end)
+    .reduce((sum, h) => sum + (h.amount || 0), 0);
+
+  // Delete after calculating
+  await PaymentHistoryConsistency.deleteMany({ invoice_id }).session(session);
+
+  return { totalAmount, todayAmount };
+}
+
+
+
 async function getAllCreditScores() {
 
 }
@@ -122,4 +146,5 @@ module.exports = {
   PaymentHistoryGroup02,
   PaymentReminderGroup03,
   VenderAjustmentGroup04,
+  deletePaymentHistory,
 };

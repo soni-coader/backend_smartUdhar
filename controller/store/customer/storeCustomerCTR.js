@@ -1,6 +1,10 @@
 const mongoose = require("mongoose");
 const path = require("path");
 const Customer = require(path.join(__dirname, "../../../models/store/customer/customer"));
+const Invoice = require(path.join(
+  __dirname,
+  "../../../models/store/invoice/invoice"
+));
 const XLSX = require("xlsx");
 const moment = require("moment-timezone");
 
@@ -129,6 +133,21 @@ const deleteCustomer = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid _id" });
     }
 
+      // 🔍 Check if any invoice contains this product
+    const invoiceWithProduct = await Invoice.findOne({
+      "customerId": _id,
+    });
+
+    if (invoiceWithProduct) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot delete this product. It is linked to one or more invoices (e.g., Invoice ID: ${invoiceWithProduct.invoiceId}). Please remove or replace it from those invoices first.`,
+
+        invoiceId: invoiceWithProduct.invoiceId,
+      });
+    }
+    
+    
     const deletedCustomer = await Customer.findByIdAndDelete(_id);
 
     if (!deletedCustomer) {
