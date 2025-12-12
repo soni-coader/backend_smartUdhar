@@ -35,10 +35,10 @@ exports.tokenmiddleware = async (req, res, next) => {
       return res.status(401).send("unauthorized - missing device fingerprint");
     }
    
-    if (store.deviceFingerprint && store.deviceFingerprint !== fingerprint) {
-      console.warn(`⚠️ Device fingerprint mismatch for user ${store._id} ${store.deviceFingerprint} ${fingerprint}`);
-      return res.status(401).send("unauthorized - device not recognized");
-    }
+    // if (store.deviceFingerprint && store.deviceFingerprint !== fingerprint) {
+    //   console.warn(`⚠️ Device fingerprint mismatch for user ${store._id} ${store.deviceFingerprint} ${fingerprint}`);
+    //   return res.status(401).send("unauthorized - device not recognized");
+    // }
  
     const xdevicemid = req.headers["x-device-mid"];
     if (!xdevicemid) {

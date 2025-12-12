@@ -8,7 +8,7 @@ const REFRESH_JWT_TOKEN_SECRET = process.env.REFRESH_JWT_TOKEN_SECRET;
 
 const moment = require("moment-timezone");
 const { log } = require("console");
-
+const sendWhatsappOTP = require("../../../utils/sendWhatsappOTP");
 // helper function to generate tokens
 const generateTokens = (store) => {
 
@@ -187,6 +187,8 @@ const storeLoginOTP = async (req, res) => {
     // OTP is valid and within time limit
     store.mobile_otp = otp;
     await store.save();
+
+    // sendWhatsappOTP(mobile, otp);
 
     return res.status(201).json({
       status: "success",

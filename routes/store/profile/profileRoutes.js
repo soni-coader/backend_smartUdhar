@@ -281,7 +281,7 @@ router.delete(
  *         description: Internal server error
  */
 //update proofile
-router.put(
+router.post(
   "/store-business-profile/update/:id",
   common.tokenmiddleware,
   updateProfileImage,

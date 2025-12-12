@@ -17,6 +17,12 @@ const { swaggerUi, swaggerSpec } = require('./config/swagger');
 require("./helper/cronejob.js");
 
 
+// prom client
+const client = require('prom-client');
+const responseTime = require("response-time");
+
+
+
 // store routes
 const storeRoutes = require('./routes/store/auth/authRoutes');
 const storeProfileRoutes = require('./routes/store/profile/profileRoutes');// business routes
@@ -52,6 +58,11 @@ const adminPlanRoutes = require('./routes/admin/plans/planRoutes');
 
 // const moment = require('moment-timezone');
 
+// logger setup
+const logger = require("./logger");
+
+
+
 const app = express();
 app.use(cors({
   origin: true, // reflect request origin automatically
@@ -78,6 +89,60 @@ app.use(
 );
 
 app.get("/", (req, res) => res.send("Express on Vercel"));
+
+ 
+// Default metrics (CPU, memory, event loop)
+client.collectDefaultMetrics();
+
+// Custom counter example
+const requestCounter = new client.Counter({
+  name: 'node_request_count_total',
+  help: 'Total number of requests handled by the server'
+});
+
+// Histogram for request duration
+const requestDuration = new client.Histogram({
+  name: 'node_request_duration_seconds',
+  help: 'HTTP request duration',
+  buckets: [0.1, 0.3, 0.5, 1, 2]
+});
+
+app.get('/', (req, res) => {
+  logger.info("Info level log - Root endpoint accessed");
+  const endTimer = requestDuration.startTimer();
+  requestCounter.inc();
+  res.send('Hello from Node.js running on port 5000!');
+  endTimer();
+});
+
+
+// Histogram
+const reqResTime = new client.Histogram({
+  name: "http_request_duration_seconds",
+  help: "Duration of HTTP requests in seconds",
+  labelNames: ["method", "route", "status_code"],
+  buckets: [0.1, 0.3, 0.5, 1, 2]
+});
+
+app.use(
+  responseTime((req, res, time) => {
+    reqResTime
+      .labels({
+        method: req.method,
+        route: req.route?.path || req.url,
+        status_code: res.statusCode,
+      })
+      .observe(time / 1000); // convert ms → seconds
+  })
+);
+
+app.get('/metrics', async (req, res) => {
+  logger.info("Info level log - /metrics endpoint accessed");
+  res.set('Content-Type', client.register.contentType);
+  res.end(await client.register.metrics());
+});
+
+
 
 // Swagger API Documentation
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
@@ -127,5 +192,5 @@ app.use(adminNotificationType)
 // app.use(adminStoreRoutes)
 
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
