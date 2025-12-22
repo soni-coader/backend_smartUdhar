@@ -22,16 +22,28 @@ const productSchema = new mongoose.Schema({
   total: Number,
 });
 
+// 🧩 Product schema
+const partialAmount = new mongoose.Schema({
+  amount: { type: Number, default: 0 },
+  date: { type: Date, default: Date.now }
+});
+
 // ⛳ Milestone schema
 const milestoneSchema = new mongoose.Schema({
   milestoneName: String,
   amount: Number,
+  partialAmount: [partialAmount],
   paymentMode: String,
-  dueDate: Date,
+  dueDate: {
+    type: String,
+    default: () => moment.tz("Asia/Kolkata").toISOString(),
+  },
   status: String,
   counted: { type: Boolean, default: false },
   submittedDate: { type: Date, default: null },
 });
+
+
 
 // 🧾 Invoice schema
 const invoiceSchema = new mongoose.Schema(

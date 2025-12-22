@@ -1,20 +1,28 @@
+version: "3.9"
+
 services:
   node-app:
     build: .
     container_name: node-app
     ports:
-      - "${PORT}:5000"
+      - "5002:5002"
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
 
   prometheus:
     image: prom/prometheus:latest
     container_name: prometheus
     command:
-      - "--web.listen-address=:9091"
+      - "--config.file=/etc/prometheus/prometheus.yml"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheus-data:/prometheus   # data persist
     ports:
-      - "9091:9090"
+      - "9090:9090"
     depends_on:
       - node-app
 
@@ -24,13 +32,8 @@ services:
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
-    volumes:
-      - grafana-data:/var/lib/grafana  # data persist
     ports:
       - "3001:3000"
     depends_on:
       - prometheus
-
-volumes:
-  prometheus-data:
-  grafana-data:
+    restart: unless-stopped

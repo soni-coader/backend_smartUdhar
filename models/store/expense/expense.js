@@ -31,8 +31,7 @@ const expenseSchema = new mongoose.Schema({
     default:null
   },
   paymentMode: {
-    type: String,
-    enum: ["Cash", "UPI", "Bank"],
+    type: String,    
     required: true,
   },
   notesOrBill: {

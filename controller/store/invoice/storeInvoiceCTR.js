@@ -779,6 +779,129 @@ const updateInvoice = async (req, res) => {
   }
 };
 
+// udpate partial amount of milestone
+// @desc    Update partial amount of a specific milestone in an invoice
+// @route   PUT /api/invoice/:id/partial-amount
+// @access  Public
+const updatePartialAmount = async (req, res) => {
+  try {
+    const invoiceId = req.params.id;
+    const { milestoneIndex, partialAmount } = req.body;
+    const invoice = await Invoice.findById(invoiceId);
+    if (!invoice) {
+      return res.status(404).json({
+        status: "error",
+        message: "Invoice not found",
+      });
+    }
+    if (
+      milestoneIndex < 0 ||
+      milestoneIndex >= invoice.milestones.length
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid milestone index",
+      });
+    }
+    // check invoice milestone already paid
+    if (invoice.milestones[milestoneIndex].status === "Paid") {
+      return res.status(400).json({
+        status: "error",
+        message: "Cannot update partial amount for a paid milestone",
+      });
+    }
+
+    // compare partial amount with milestone amount
+    const milestoneAmount = invoice.milestones[milestoneIndex].amount;
+    const existingPartialAmounts = invoice.milestones[milestoneIndex].partialAmount || [];
+    const totalPartialAmount = existingPartialAmounts.reduce((sum, pa) => sum + pa.amount, 0);
+
+    if (totalPartialAmount + partialAmount > milestoneAmount) {
+      return res.status(400).json({
+        status: "error",
+        message: "Partial amount exceeds milestone amount",
+      });
+    }
+   
+
+    invoice.milestones[milestoneIndex].partialAmount.push({
+      amount: partialAmount,
+      date: new Date(),
+    });
+
+     // total partial amount is equal to milestone amount, mark milestone as paid
+    if (totalPartialAmount + partialAmount === milestoneAmount) {
+      invoice.milestones[milestoneIndex].status = "Paid";
+    }
+
+    await invoice.save();
+    return res.status(200).json({
+      status: "success",
+      message: "Partial amount updated successfully",
+      data: invoice,
+    });
+  } catch (error) {
+    console.error("Update Partial Amount Error:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal Server Error",
+      error: error.message,
+    });
+  }
+};
+
+// delete update partial amount of milestone
+// @desc    Delete partial amount of a specific milestone in an invoice
+// @route   DELETE /api/invoice/:id/partial-amount
+// @access  Public
+const deletePartialAmount = async (req, res) => {
+  try {
+    const invoiceId = req.params.id;
+    const { milestoneIndex, partialAmountIndex } = req.body;
+    const invoice = await Invoice.findById(invoiceId);
+    if (!invoice) {
+      return res.status(404).json({
+        status: "error",
+        message: "Invoice not found",
+      });
+    } 
+    if (
+      milestoneIndex < 0 ||
+      milestoneIndex >= invoice.milestones.length
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid milestone index",
+      });
+    }
+    const milestone = invoice.milestones[milestoneIndex];
+    if (
+      partialAmountIndex < 0 ||
+      partialAmountIndex >= milestone.partialAmount.length
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid partial amount index",
+      });
+    }
+    // remove partial amount
+    milestone.partialAmount.splice(partialAmountIndex, 1);
+    await invoice.save();
+    return res.status(200).json({
+      status: "success",
+      message: "Partial amount deleted successfully",
+      data: invoice,
+    });
+  }
+  catch (error) {
+    console.error("Delete Partial Amount Error:", error);
+    return res.status(500).json({
+      status: "error",
+      message: "Internal Server Error",
+      error: error.message,
+    });
+  }
+};
 
 // Delete Invoice
 
@@ -1532,4 +1655,6 @@ module.exports = {
   updateLowStockAlert,
   paymentHistory,
   AllTransaction,
+  updatePartialAmount,
+  deletePartialAmount,  
 };

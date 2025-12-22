@@ -18,8 +18,10 @@ const {
   updateLowStockAlert,
   paymentHistory,
   AllTransaction,
+  updatePartialAmount,
+  deletePartialAmount,
 } = require("../../../controller/store/invoice/storeInvoiceCTR"); // Make sure this path is correct
- 
+
 
 // Base route
 router.get("/", (req, res) => {
@@ -610,5 +612,82 @@ router.get("/store-invoice/dashboard-export/:store_id/:storeProfile_id", common.
  */
 
 router.get("/store-invoice/all-transaction/:store_id/:storeProfile_id", common.tokenmiddleware, asyncHandler(AllTransaction));
+
+/**
+ * @swagger
+ * /store-invoice/update-partial-amount/{id}:
+ *   put:
+ *     summary: Update partial amount of a specific milestone in an invoice
+ *     tags: [Invoices]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: header
+ *         name: x-device-fingerprint
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Device fingerprint for security verification
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               milestoneIndex:
+ *                 type: integer
+ *               partialAmount:
+ *                 type: number
+ *     responses:
+ *       200:
+ *         description: Partial amount updated successfully
+ *       404:
+ *         description: Invoice or milestone not found
+ *       401:
+ *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
+ */
+router.put("/store-invoice/update-partial-amount/:id", common.tokenmiddleware, asyncHandler(updatePartialAmount));
+
+
+/**
+ * @swagger
+ * /store-invoice/delete-partial-amount/{id}:
+ *   delete:
+ *     summary: Delete partial amount of a specific milestone in an invoice
+ *     tags: [Invoices]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: header
+ *         name: x-device-fingerprint
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Device fingerprint for security verification
+ *     responses:
+ *       200:
+ *         description: Partial amount deleted successfully
+ *       404:
+ *         description: Invoice or milestone not found
+ *       401:
+ *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
+ */
+
+router.delete("/store-invoice/delete-partial-amount/:id", common.tokenmiddleware, asyncHandler(deletePartialAmount));
 
 module.exports = router;

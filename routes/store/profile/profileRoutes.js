@@ -114,7 +114,7 @@ router.post(
   ]),
   asyncHandler(createProfile)
 );
-
+ 
 /**
  * @swagger
  * /store-business-profile/findBy-id/{id}:

@@ -13,16 +13,19 @@ const sendWhatsappOTP = require("../../../utils/sendWhatsappOTP");
 const generateTokens = (store) => {
 
   const accessToken = jwt.sign(
-    { _id: store._id,
-      storeProfile_id:store.storeProfile_id??"",
-     },
+    {
+      _id: store._id,
+      storeProfile_id: store.storeProfile_id ?? "",
+    },
     jwt_secret,
     { expiresIn: "2h" }  // short-lived
   );
 
   const refreshToken = jwt.sign(
-    { _id: store._id,
-      storeProfile_id:store.storeProfile_id, },
+    {
+      _id: store._id,
+      storeProfile_id: store.storeProfile_id,
+    },
     REFRESH_JWT_TOKEN_SECRET,
     { expiresIn: "8d" } // long-lived
   );
@@ -56,9 +59,14 @@ const storeRegistration = async (req, res) => {
       roles,
     }).save();
 
-    // send otp for registration verification
-    // // sendMobileVerification(otp,newStore);
-
+    const result = await sendWhatsappOTP(mobile, mobile_otp);
+    if (!result.success) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Failed to send OTP, please try again later",
+        error: result.error,
+      });
+    }
 
     return res.status(201).json({
       status: "success",
@@ -104,17 +112,18 @@ const storeVerificationByMobileOTP = async (req, res) => {
       });
     }
 
-    // Check if OTP is expired (older than 2 days)
+    // Check if OTP is expired (older than 2 minutes)
     const updated_at = moment(mobileStore.updated_at).tz("Asia/Kolkata");
     const now = moment().tz("Asia/Kolkata");
-    const diffInDays = now.diff(updated_at, "days");
+    const diffInMinutes = now.diff(updated_at, "minutes");
 
-    if (diffInDays > 2) {
+    if (diffInMinutes > 2) {
       return res.status(400).json({
         status: "failed",
-        message: "OTP expired. Please click on resent OTP",
+        message: "OTP expired. Please click on resend OTP",
       });
     }
+
 
     // Below logic check otp is equal or not
     if (mobileStore.mobile_otp !== mobile_otp) {
@@ -125,7 +134,7 @@ const storeVerificationByMobileOTP = async (req, res) => {
     }
 
     const { accessToken, refreshToken } = generateTokens(mobileStore);
-  // 5️⃣ Verify fingerprint (from frontend header)
+    // 5️⃣ Verify fingerprint (from frontend header)
     const fingerprint = req.headers["x-device-fingerprint"]; // sent by frontend
     if (!fingerprint) {
       return res.status(401).send("unauthorized - missing device fingerprint");
@@ -188,20 +197,26 @@ const storeLoginOTP = async (req, res) => {
     store.mobile_otp = otp;
     await store.save();
 
-    // sendWhatsappOTP(mobile, otp);
+    const result = await sendWhatsappOTP(mobile, otp);
+    if (!result.success) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Failed to send OTP, please try again later",
+        error: result.error,
+      });
+    }
 
     return res.status(201).json({
       status: "success",
       mobile_otp: otp,
-      message: "OTP Sent to mobile number"
+      message: "OTP Sent to whatsapp number"
     });
-
 
   } catch (error) {
     console.error(error);
     return res.status(500).json({
       status: "failed",
-      message: "Unable to Verify Mobile OTP, please try again later",
+      message: "Unable to Send Mobile OTP, please try again later",
     });
   }
 };
@@ -223,8 +238,21 @@ const storeLoginVerified = async (req, res) => {
         .status(404)
         .json({ status: "failed", message: "Invalid Data" });
     }
-    
-   
+
+    // Check if OTP is expired (older than 2 minutes)
+    const updated_at = moment(store.updated_at).tz("Asia/Kolkata");
+    const now = moment().tz("Asia/Kolkata");
+    const diffInMinutes = now.diff(updated_at, "minutes");
+
+    if (diffInMinutes > 2) {
+      return res.status(400).json({
+        status: "failed",
+        message: "OTP expired. Please click on resend OTP",
+      });
+    }
+
+
+
 
     const { accessToken, refreshToken } = generateTokens(store);
 
@@ -272,14 +300,14 @@ const refreshAccessToken = async (req, res) => {
     // console.log("📅 Issued At:", issuedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
     // console.log("⏰ Expires At:", expiresAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
     // console.log("🆔 Store ID from Token:", decoded._id);
-    const store = await storeModel.find({_id:decoded._id,refreshToken:refreshToken});
+    const store = await storeModel.find({ _id: decoded._id, refreshToken: refreshToken });
     // console.log(store);
     // console.log("client Refresh Token coming : ",refreshToken);
     if (!store) {
       return res.status(403).json({ message: "Invalid refresh token" });
     }
 
-    if(store.refreshToken !== refreshToken){
+    if (store.refreshToken !== refreshToken) {
       return res.status(403).json({ message: "Refresh token mismatch" });
     }
 
@@ -299,7 +327,7 @@ const refreshAccessToken = async (req, res) => {
     store.deviceFingerprint = fingerprint;
     await store.save();
 
-    return res.json({ accessToken, refreshToken});
+    return res.json({ accessToken, refreshToken });
   } catch (err) {
     console.error(err);
     return res.status(403).json({ message: "Invalid or expired refresh token" });
