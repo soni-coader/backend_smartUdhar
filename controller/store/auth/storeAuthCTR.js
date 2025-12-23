@@ -27,7 +27,7 @@ const generateTokens = (store) => {
       storeProfile_id: store.storeProfile_id,
     },
     REFRESH_JWT_TOKEN_SECRET,
-    { expiresIn: "8d" } // long-lived
+    { expiresIn: "7d" } // long-lived
   );
 
   return { accessToken, refreshToken };
@@ -293,33 +293,19 @@ const refreshAccessToken = async (req, res) => {
     }
 
     const decoded = jwt.verify(refreshToken, REFRESH_JWT_TOKEN_SECRET);
-    // 👇 Convert timestamps to readable date/time
-    // const issuedAt = new Date(decoded.iat * 1000);
-    // const expiresAt = new Date(decoded.exp * 1000);
-
-    // console.log("📅 Issued At:", issuedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
-    // console.log("⏰ Expires At:", expiresAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
-    // console.log("🆔 Store ID from Token:", decoded._id);
-    const store = await storeModel.find({ _id: decoded._id, refreshToken: refreshToken });
+ 
+    const store = await storeModel.findById({ _id: decoded._id });
     // console.log(store);
     // console.log("client Refresh Token coming : ",refreshToken);
     if (!store) {
-      return res.status(403).json({ message: "Invalid refresh token" });
+      return res.status(401).json({ message: "Invalid refresh token" });
     }
 
-    if (store.refreshToken !== refreshToken) {
-      return res.status(403).json({ message: "Refresh token mismatch" });
-    }
+    
 
     // generate new tokens
     const { accessToken } = generateTokens(store);
 
-    // update DB with new refresh token
-    // console.log("accessToken : ",accessToken);
-    // console.log("newRefreshToken : ",newRefreshToken);
-    // store.accessToken = accessToken;
-    // store.refreshToken = newRefreshToken;
-    //verfiy fingerprint (from frontend header)
     const fingerprint = req.headers["x-device-fingerprint"];
     if (!fingerprint) {
       return res.status(401).send("unauthorized - missing device fingerprint");
@@ -333,8 +319,6 @@ const refreshAccessToken = async (req, res) => {
     return res.status(403).json({ message: "Invalid or expired refresh token" });
   }
 };
-
-
 
 
 const storeProfile = async (req, res) => {

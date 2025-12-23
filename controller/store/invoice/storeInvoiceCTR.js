@@ -751,7 +751,37 @@ const updateInvoice = async (req, res) => {
       }
     }
 
-    // Step 5: Update invoice data
+    // Step 5: Check any milestone is  partailly paid then it should not be removed and only that milestone details can not be changed
+    const oldMilestones = oldInvoice.milestones || [];
+    const newMilestones = req.body.milestones || [];
+
+    for (const oldM of oldMilestones) {
+      const newM = newMilestones.find(m => String(m._id) === String(oldM._id));
+
+      const isPaid =
+        (oldM.status || "").toLowerCase() === "paid" ||
+        (oldM.partialAmount?.length > 0);
+
+
+      if (isPaid) {
+        // block delete
+        if (!newM) {
+          return res.status(400).json({
+            status: "error",
+            message: `Paid/partially paid milestone ${oldM.milestoneName} cannot be removed`
+          });
+        }
+        // block update
+        if (JSON.stringify(oldM) !== JSON.stringify(newM)) {
+          return res.status(400).json({
+            status: "error",
+            message: `Paid/partially paid milestone ${oldM.milestoneName} cannot be modified`
+          });
+        }
+      }
+    }
+
+    // Step 6: Update invoice data
     const updatedInvoice = await Invoice.findByIdAndUpdate(
       invoiceId,
       { ...req.body, updatedAt: new Date() },
@@ -781,12 +811,11 @@ const updateInvoice = async (req, res) => {
 
 // udpate partial amount of milestone
 // @desc    Update partial amount of a specific milestone in an invoice
-// @route   PUT /api/invoice/:id/partial-amount
+// @route   PUT /api/invoice/:id
 // @access  Public
 const updatePartialAmount = async (req, res) => {
   try {
     const invoiceId = req.params.id;
-    const { milestoneIndex, partialAmount } = req.body;
     const invoice = await Invoice.findById(invoiceId);
     if (!invoice) {
       return res.status(404).json({
@@ -794,47 +823,23 @@ const updatePartialAmount = async (req, res) => {
         message: "Invoice not found",
       });
     }
-    if (
-      milestoneIndex < 0 ||
-      milestoneIndex >= invoice.milestones.length
-    ) {
-      return res.status(400).json({
-        status: "error",
-        message: "Invalid milestone index",
-      });
-    }
-    // check invoice milestone already paid
-    if (invoice.milestones[milestoneIndex].status === "Paid") {
-      return res.status(400).json({
-        status: "error",
-        message: "Cannot update partial amount for a paid milestone",
-      });
-    }
+    const { milestoneId, partialAmount } = req.body;
 
-    // compare partial amount with milestone amount
-    const milestoneAmount = invoice.milestones[milestoneIndex].amount;
-    const existingPartialAmounts = invoice.milestones[milestoneIndex].partialAmount || [];
-    const totalPartialAmount = existingPartialAmounts.reduce((sum, pa) => sum + pa.amount, 0);
+    const milestone = invoice.milestones.id(milestoneId);
+    if (!milestone) return res.status(400).json({ message: "Invalid milestone ID" });
 
-    if (totalPartialAmount + partialAmount > milestoneAmount) {
-      return res.status(400).json({
-        status: "error",
-        message: "Partial amount exceeds milestone amount",
-      });
-    }
-   
+    const total = milestone.partialAmount.reduce((s, p) => s + p.amount, 0);
+    console.log(total);
+    console.log(total + partialAmount);
+    console.log(milestone.amount);
 
-    invoice.milestones[milestoneIndex].partialAmount.push({
-      amount: partialAmount,
-      date: new Date(),
-    });
+    if (Number(total) + Number(partialAmount) > milestone.amount) throw Error("Exceeds amount");
 
-     // total partial amount is equal to milestone amount, mark milestone as paid
-    if (totalPartialAmount + partialAmount === milestoneAmount) {
-      invoice.milestones[milestoneIndex].status = "Paid";
-    }
+    milestone.partialAmount.push({ amount: partialAmount });
+    if (total + partialAmount === milestone.amount) milestone.status = "Paid";
 
     await invoice.save();
+
     return res.status(200).json({
       status: "success",
       message: "Partial amount updated successfully",
@@ -857,36 +862,29 @@ const updatePartialAmount = async (req, res) => {
 const deletePartialAmount = async (req, res) => {
   try {
     const invoiceId = req.params.id;
-    const { milestoneIndex, partialAmountIndex } = req.body;
     const invoice = await Invoice.findById(invoiceId);
     if (!invoice) {
       return res.status(404).json({
         status: "error",
         message: "Invoice not found",
       });
-    } 
-    if (
-      milestoneIndex < 0 ||
-      milestoneIndex >= invoice.milestones.length
-    ) {
-      return res.status(400).json({
-        status: "error",
-        message: "Invalid milestone index",
-      });
     }
-    const milestone = invoice.milestones[milestoneIndex];
-    if (
-      partialAmountIndex < 0 ||
-      partialAmountIndex >= milestone.partialAmount.length
-    ) {
-      return res.status(400).json({
-        status: "error",
-        message: "Invalid partial amount index",
-      });
+    const { milestoneId, partialAmountId } = req.body;
+
+    const milestone = invoice.milestones.id(milestoneId);
+    if (!milestone) return res.status(400).json({ message: "Invalid milestone ID" });
+
+    const exists = milestone.partialAmount.some(
+      p => p._id.toString() === partialAmountId
+    );
+
+    if (!exists) {
+      return res.status(400).json({ status: "error", message: "Partial amount not found" });
     }
-    // remove partial amount
-    milestone.partialAmount.splice(partialAmountIndex, 1);
+
+    milestone.partialAmount.pull({ _id: partialAmountId });
     await invoice.save();
+
     return res.status(200).json({
       status: "success",
       message: "Partial amount deleted successfully",
@@ -1656,5 +1654,5 @@ module.exports = {
   paymentHistory,
   AllTransaction,
   updatePartialAmount,
-  deletePartialAmount,  
+  deletePartialAmount,
 };
