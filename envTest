@@ -1,0 +1,34 @@
+# Server
+PORT = 5002
+
+# Database
+# MONGODB_URL ="mongodb://localhost:27017/udar"   
+
+
+# EMail 
+EMAIL_HOST ='smtp.gmail.com'
+EMAIL_PORT =587
+EMAIL_USER ='digitaloneboxmail@gmail.com'
+EMAIL_PASS ='kktf zsup ejjj igyf'
+EMAIL_FROM ='digitaloneboxmail@gmail.com'
+ 
+# JWT
+JWT_TOKEN_SECRET="fsdfsdjlkj32423klf8789"
+REFRESH_JWT_TOKEN_SECRET="7878&&fsdfsdjlkj32423klf8789"
+
+
+# Frontend for user .
+FRONTEND_HOST = "https://syzyky-users.vercel.app"
+
+FRONTEND_HOST_ADMIN = "https://syzyky-admin.vercel.app"
+
+
+WHATSAPP_TOKEN = "EAAQV4R6DeBmZB8AoZBIcKaQ43kGt2ZBy2g6ZBg6ZC2ZB5Qnxy4Udmcl8RqjM6vDyTY" 
+PHONE_NUMBER_ID = "927065465196" 
+
+MSG91_AUTHKEY = "479453Azb9425aabP1"
+
+
+# Password HASH
+SALT = 10
+ 
