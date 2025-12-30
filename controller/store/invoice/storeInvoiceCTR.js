@@ -481,6 +481,12 @@ const paidMilestones = async (req, res) => {
         }
       }
     }
+    
+    //I will get index of last paid milestone
+    const lastPaidIndex = milestones
+      .map((m) => m.status.toLowerCase())
+        .lastIndexOf("paid");
+
 
     // --- Update milestones ---
     updatedInvoice.milestones = milestones;
@@ -756,30 +762,39 @@ const updateInvoice = async (req, res) => {
     const newMilestones = req.body.milestones || [];
 
     for (const oldM of oldMilestones) {
-      const newM = newMilestones.find(m => String(m._id) === String(oldM._id));
-
       const isPaid =
         (oldM.status || "").toLowerCase() === "paid" ||
         (oldM.partialAmount?.length > 0);
 
+      if (!isPaid) continue; // ✅ unpaid milestones are free
 
-      if (isPaid) {
-        // block delete
-        if (!newM) {
-          return res.status(400).json({
-            status: "error",
-            message: `Paid/partially paid milestone ${oldM.milestoneName} cannot be removed`
-          });
-        }
-        // block update
-        if (JSON.stringify(oldM) !== JSON.stringify(newM)) {
-          return res.status(400).json({
-            status: "error",
-            message: `Paid/partially paid milestone ${oldM.milestoneName} cannot be modified`
-          });
-        }
+      const newM = newMilestones.find(
+        m => m._id && String(m._id) === String(oldM._id)
+      );
+
+      // ❌ Paid milestone cannot be deleted
+      if (!newM) {
+        return res.status(400).json({
+          status: "error",
+          message: `Paid milestone "${oldM.milestoneName}" cannot be removed`
+        });
+      }
+
+      // ❌ Paid milestone cannot be modified
+      const lockedFields = ["milestoneName", "amount", "paymentMode", "dueDate", "status"];
+
+      const modified = lockedFields.some(
+        field => String(oldM[field]) !== String(newM[field])
+      );
+
+      if (modified) {
+        return res.status(400).json({
+          status: "error",
+          message: `Paid milestone "${oldM.milestoneName}" cannot be modified`
+        });
       }
     }
+
 
     // Step 6: Update invoice data
     const updatedInvoice = await Invoice.findByIdAndUpdate(

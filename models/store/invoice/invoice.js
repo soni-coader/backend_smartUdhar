@@ -32,7 +32,10 @@ const partialAmount = new mongoose.Schema({
 const milestoneSchema = new mongoose.Schema({
   milestoneName: String,
   amount: Number,
-  partialAmount: [partialAmount],
+  partialAmount: {
+    type: [partialAmount],
+    default: [] // ✅ empty by default
+  },
   paymentMode: String,
   dueDate: {
     type: String,
