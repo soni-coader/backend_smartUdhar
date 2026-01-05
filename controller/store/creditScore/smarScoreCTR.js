@@ -59,6 +59,82 @@ async function createFrequencyInvoiceData(
   return await frequencyData.save();
 }
 
+// save milestone into saveMilestoneBucketA
+async function saveMilestoneBucketA(
+  invoiceId,
+  milestoneId,
+  amount,
+  invoiceStatusType,
+  dueDate,
+  submittedDate,
+  counted = false,
+  customer_id,
+  store_id,
+  storeProfile_id
+) {
+  const milestoneBucketA = new MilestoneBucketA({
+    invoiceId,
+    milestoneId,
+    amount,
+    invoiceStatusType,
+    dueDate,
+    submittedDate,
+    counted,
+    customer_id,
+    store_id,
+    storeProfile_id
+  });
+  return await milestoneBucketA.save();
+}
+
+
+// write function which will add data into saveMilestoneBucketB or saveMilestoneBucketA based on comping dueDate
+async function addMilestoneToBuckets(
+  invoiceId,
+  milestoneId,
+  amount,
+  invoiceStatusType,
+  dueDate,
+  submittedDate,
+  counted = false,
+  customer_id,
+  store_id,
+  storeProfile_id
+) {
+  const currentDate = moment().toDate();
+  const dueDateObj = moment(dueDate).toDate();
+  // if date is past due date, add to bucketA else bucketB
+  if (dueDateObj < currentDate) {
+    // add to bucketA
+    return await saveMilestoneBucketA(
+      invoiceId,
+      milestoneId,
+      amount,
+      invoiceStatusType,
+      dueDate,
+      submittedDate,
+      counted,
+      customer_id,
+      store_id,
+      storeProfile_id
+    );
+  } else {
+    // add to bucketB
+    return await saveMilestoneBucketB(
+      invoiceId,
+      milestoneId,
+      amount,
+      invoiceStatusType,
+      dueDate,
+      submittedDate,
+      counted,
+      customer_id,
+      store_id,
+      storeProfile_id
+    );
+  }
+}
+
 // customer table operations prevUnpaid prevInvoiceDate totalUdhar TotalPaid recentUpdatedTrxDate durationConsistency vendorScore 
 
 // when invoice is created/updated/paid, update customer credit data accordingly
@@ -495,6 +571,8 @@ async function shopOwnerReviewScore(customer_id) {
 
 module.exports = {
   saveMilestoneBucketB,
+  addMilestoneToBuckets,
+  saveMilestoneBucketA,
   createFrequencyInvoiceData,
   updateCustomerCreditData,
 
