@@ -23,7 +23,7 @@ const milestoneSchema = new mongoose.Schema(
 
     invoiceStatusType: {
       type: String,
-      enum: ["cash", "debt"],
+      enum: ["paid", "unpaid"],
       default: "",
       index: true
     },
@@ -41,8 +41,25 @@ const milestoneSchema = new mongoose.Schema(
     counted: {
       type: Boolean,
       default: false
-    }
+    },
+    customer_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "customer",
+      required: true,
+    },
+    store_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "store",
+      required: true,
+    },
+    storeProfile_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "storeProfile",
+      required: true,
+    },
+
   },
+
   {
     timestamps: { currentTime: () => moment().tz("Asia/Kolkata").toDate() }
   }

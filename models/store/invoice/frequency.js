@@ -23,7 +23,22 @@ const frequencySchema = new mongoose.Schema(
       required: true,
       min: 0
       // gap in days
-    }
+    },
+    customer_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "customer",
+      required: true,
+    },
+    store_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "store",
+      required: true,
+    },
+    storeProfile_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "storeProfile",
+      required: true,
+    },
   },
   {
     timestamps: { currentTime: () => moment().tz("Asia/Kolkata").toDate() }
