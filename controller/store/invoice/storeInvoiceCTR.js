@@ -723,46 +723,31 @@ const paidMilestones = async (req, res) => {
     const _id = req.params.id;
     const { milestones } = req.body;
 
-    // --- Validation ---
+    // ---------------- VALIDATION ----------------
     if (!_id) {
-      return res.status(400).json({
-        success: false,
-        message: "Invoice ID is required",
-      });
+      return res.status(400).json({ success: false, message: "Invoice ID is required" });
     }
 
     if (!Array.isArray(milestones)) {
-      return res.status(400).json({
-        success: false,
-        message: "Milestones must be an array",
-      });
+      return res.status(400).json({ success: false, message: "Milestones must be an array" });
     }
 
     for (const m of milestones) {
       if (!m.status) {
-        return res.status(400).json({
-          success: false,
-          message: "Each milestone must have a status",
-        });
+        return res.status(400).json({ success: false, message: "Each milestone must have a status" });
       }
       if (typeof m.amount !== "number") {
-        return res.status(400).json({
-          success: false,
-          message: "Each milestone must have a numeric amount",
-        });
+        return res.status(400).json({ success: false, message: "Each milestone must have a numeric amount" });
       }
     }
 
-    // --- Find the invoice ---
+    // ---------------- FETCH INVOICE ----------------
     const updatedInvoice = await Invoice.findById(_id);
     if (!updatedInvoice) {
-      return res.status(404).json({
-        success: false,
-        message: "Invoice not found",
-      });
+      return res.status(404).json({ success: false, message: "Invoice not found" });
     }
 
-    // --- Data mismatch detection (prevent unauthorized data tampering) ---
+    // ---------------- DATA TAMPERING CHECK ----------------
     let mismatches = [];
 
     if (updatedInvoice.milestones.length !== milestones.length) {
@@ -783,10 +768,8 @@ const paidMilestones = async (req, res) => {
           let newVal = newM[key];
 
           if (
-            (oldVal instanceof Date ||
-              new Date(oldVal).toString() !== "Invalid Date") &&
-            (newVal instanceof Date ||
-              new Date(newVal).toString() !== "Invalid Date")
+            (oldVal instanceof Date || new Date(oldVal).toString() !== "Invalid Date") &&
+            (newVal instanceof Date || new Date(newVal).toString() !== "Invalid Date")
           ) {
             oldVal = new Date(oldVal).getTime();
             newVal = new Date(newVal).getTime();
@@ -812,40 +795,34 @@ const paidMilestones = async (req, res) => {
       });
     }
 
-    // --- Sequential milestone payment rule ---
+    // ---------------- SEQUENTIAL PAYMENT RULE ----------------
     for (let i = 0; i < milestones.length; i++) {
       if (milestones[i].status.toLowerCase() === "paid") {
-        // If previous milestone exists and is NOT paid, block this
         if (i > 0 && milestones[i - 1].status.toLowerCase() !== "paid") {
           return res.status(400).json({
             success: false,
-            message: `Milestone ${i + 1
-              } cannot be marked as paid before milestone ${i}`,
+            message: `Milestone ${i + 1} cannot be marked as paid before milestone ${i}`,
           });
         }
       }
     }
 
-    //I will get index of last paid milestone
     const lastPaidIndex = milestones
       .map((m) => m.status.toLowerCase())
       .lastIndexOf("paid");
- 
 
-    // ✅ Check if ALL milestones are paid
     const allPaid = milestones.every(
       (m) => m.status.toLowerCase() === "paid"
     );
 
-    //fetch customer details by id
-    const customerDetails = await Customer.findById(
-      updatedInvoice.customerId
-    );
+    // ---------------- FETCH CUSTOMER ----------------
+    const customerDetails = await Customer.findById(updatedInvoice.customerId);
 
-    // add +1 dureationConsistency recentupdatedTrxDate is not equal to current month
+    // ---------------- UPDATE CONSISTENCY ----------------
     if (allPaid && customerDetails) {
       const recentDate = moment(customerDetails.recentUpdatedTrxDate);
       const currentMoment = moment().tz("Asia/Kolkata");
+
       if (
         !customerDetails.recentUpdatedTrxDate ||
         recentDate.month() !== currentMoment.month() ||
@@ -853,14 +830,14 @@ const paidMilestones = async (req, res) => {
       ) {
         customerDetails.durationConsistency += 1;
       }
+
       customerDetails.recentUpdatedTrxDate = currentMoment.format("YYYY-MM-DD");
     }
-     // --- Update milestones ---
+
+    // ---------------- UPDATE INVOICE ----------------
     updatedInvoice.milestones = milestones;
     updatedInvoice.updatedAt = new Date();
 
-
-    // ✅ Only when paymentMode is "debt" and last milestone is paid → mark full invoice as paid
     const lastMilestone = milestones[milestones.length - 1];
     const allPaidExceptLast = milestones
       .slice(0, -1)
@@ -872,30 +849,35 @@ const paidMilestones = async (req, res) => {
       updatedInvoice.paymentMode === "debt"
     ) {
       updatedInvoice.paymentStatus = "Paid";
-      customerDetails.prevUnpaid = Math.max(0, (customerDetails.prevUnpaid || 1) - 1);
-      await customerDetails.save();
+
+      if (customerDetails) {
+        customerDetails.prevUnpaid = Math.max(0, (customerDetails.prevUnpaid || 1) - 1);
+      }
     }
 
     await updatedInvoice.save();
 
-    // ✅ Debt recovery logic
+    // ---------------- DEBT RECOVERY ----------------
     if (updatedInvoice.paymentMode === "debt") {
       const paidMilestonesList = updatedInvoice.milestones.filter(
         (m) => String(m.status).toLowerCase() === "paid" && !m.counted
       );
 
+      // paidMilestonesList can have only one milestone only
+      if( paidMilestonesList.length > 1 ) {
+        return res.status(500).json({
+          success: false,
+          message: "Multiple uncounted paid milestones found. Data integrity issue.",
+        });
+      }
+
       if (paidMilestonesList.length > 0) {
-        const storeProfile = await Profile.findById(
-          updatedInvoice.storeProfile_id
-        );
+        const storeProfile = await Profile.findById(updatedInvoice.storeProfile_id);
 
         if (storeProfile) {
           const today = moment().tz("Asia/Kolkata").startOf("day");
 
-          if (
-            !storeProfile.last_reset ||
-            moment(storeProfile.last_reset).isBefore(today)
-          ) {
+          if (!storeProfile.last_reset || moment(storeProfile.last_reset).isBefore(today)) {
             storeProfile.today_collection = 0;
             storeProfile.last_reset = today.toDate();
           }
@@ -907,74 +889,62 @@ const paidMilestones = async (req, res) => {
 
           storeProfile.today_collection += paidAmount;
           storeProfile.total_collection += paidAmount;
-
+          customerDetails.totalPaid = (customerDetails.totalPaid || 0) + paidAmount;
           await storeProfile.save();
         }
 
-        // Update customer credit score for each paid milestone
-
-
         for (const m of updatedInvoice.milestones) {
-          if (String(m.status || "").toLowerCase() === "paid" && !m.counted) {
-            let currentDate = moment().tz("Asia/Kolkata").toDate();
+          if (String(m.status).toLowerCase() === "paid" && !m.counted) {
+            const currentDate = moment().tz("Asia/Kolkata").toDate();
             m.counted = true;
             m.submittedDate = currentDate;
 
+            let amount = m.amount || 0;
+            let note = "debt";
 
-            if (updatedInvoice.paymentMode === "debt") {
-              let amount = m.amount || 0;
-              let note = "debt";
-              let currentPayment = calculateGroup01(m.dueDate, currentDate);
-              let PurchasHistory = await PaymentHistoryGroup02(
-                updatedInvoice.customerId
-              );
-              let PaymentReminder = PaymentReminderGroup03();
-              let VendorAdjustment = VenderAjustmentGroup04();
+            let currentPayment = calculateGroup01(m.dueDate, currentDate);
+            let PurchasHistory = await PaymentHistoryGroup02(updatedInvoice.customerId);
+            let PaymentReminder = PaymentReminderGroup03();
+            let VendorAdjustment = VenderAjustmentGroup04();
 
-              let totalCreditScore =
-                currentPayment +
-                PurchasHistory +
-                PaymentReminder +
-                VendorAdjustment;
+            let totalCreditScore =
+              currentPayment +
+              PurchasHistory +
+              PaymentReminder +
+              VendorAdjustment;
 
-              await savePaymentHistory(
-                updatedInvoice._id,
-                updatedInvoice.customerId,
-                m.dueDate,
-                currentDate,
-                1,
-                currentPayment,
-                PurchasHistory,
-                PaymentReminder,
-                VendorAdjustment,
-                totalCreditScore,
-                amount,
-                note,
-                updatedInvoice.store_id,
-                updatedInvoice.storeProfile_id,
-              );
+            await savePaymentHistory(
+              updatedInvoice._id,
+              updatedInvoice.customerId,
+              m.dueDate,
+              currentDate,
+              1,
+              currentPayment,
+              PurchasHistory,
+              PaymentReminder,
+              VendorAdjustment,
+              totalCreditScore,
+              amount,
+              note,
+              updatedInvoice.store_id,
+              updatedInvoice.storeProfile_id
+            );
 
-              // addOrUpdateMilestoneToBuckets
-              await addOrUpdateMilestoneToBuckets(
-                updatedInvoice._id,
-                m._id,
-                m.amount,
-                "paid",
-                m.dueDate,
-                currentDate,
-                true,
-                updatedInvoice.customerId,
-                updatedInvoice.store_id,
-                updatedInvoice.storeProfile_id
-              );
-              // update customer score
-              const CustomerDetails = await Customer.findById(
-                updatedInvoice.customerId
-              );
-              if (CustomerDetails) {
-                CustomerDetails.creditScore = totalCreditScore;
-                await CustomerDetails.save();
-              }
+            await addOrUpdateMilestoneToBuckets(
+              updatedInvoice._id,
+              m._id,
+              m.amount,
+              "paid",
+              m.dueDate,
+              currentDate,
+              true,
+              updatedInvoice.customerId,
+              updatedInvoice.store_id,
+              updatedInvoice.storeProfile_id
+            );
+
+            if (customerDetails) {
+              customerDetails.creditScore = totalCreditScore;
             }
           }
         }
@@ -983,7 +953,11 @@ const paidMilestones = async (req, res) => {
       }
     }
 
-    // --- Final response ---
+    // ---------------- FINAL CUSTOMER SAVE ----------------
+    if (customerDetails) {
+      await customerDetails.save();
+    }
+
     return res.status(200).json({
       success: true,
       message: "Milestones updated successfully",
@@ -997,6 +971,7 @@ const paidMilestones = async (req, res) => {
     });
   }
 };
+
 
 
 // Find Invoice by ID
