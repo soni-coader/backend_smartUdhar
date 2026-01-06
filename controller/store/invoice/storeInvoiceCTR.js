@@ -265,6 +265,26 @@ const createInvoice = async (req, res) => {
 
     // for smart score update
     if (newInvoice.paymentMode.toLowerCase() === "debt") {
+      //gapBetweenInvoice is calculated based on prevInvoiceDate and current date
+      const gapBetweenInvoice = CustomerDetails.prevInvoiceDate
+        ? moment().diff(moment(CustomerDetails.prevInvoiceDate), "days")
+        : 0;
+
+
+      // save data in frequency invoice table
+      await FrequencyInvoice.create(
+        {
+          invoice_id: newInvoice._id,
+          prevUnpaidInvoiceCNT: CustomerDetails.prevUnpaid,
+          gapBetweenInvoice: gapBetweenInvoice,
+          customer_id: invoiceData.customerId,
+          store_id: invoiceData.store_id,
+          storeProfile_id: invoiceData.storeProfile_id,
+        },
+        { session }
+      );
+
+
       CustomerDetails.prevUnpaid += 1;
       CustomerDetails.totalUdhar += invoiceData.dueBalance || 0;
       CustomerDetails.totalPaid += invoiceData.totalReceived || 0;
@@ -280,6 +300,7 @@ const createInvoice = async (req, res) => {
         CustomerDetails.durationConsistency += 1;
       }
       CustomerDetails.recentUpdatedTrxDate = currentMoment.format("YYYY-MM-DD");
+
 
 
       // save unpaid milestones into MilestoneBucketB model and MilestoneBucketA model based on due date of milestone
@@ -406,7 +427,7 @@ const getAllInvoices = async (req, res) => {
   }
 };
 
- 
+
 // Update Invoice
 
 const updateInvoice = async (req, res) => {
@@ -528,7 +549,7 @@ const updateInvoice = async (req, res) => {
           invoiceId,
           addedMilestone._id,
           newM.amount,
-          newM.status=="paid" ? "paid" : "unpaid",
+          newM.status == "paid" ? "paid" : "unpaid",
           newM.dueDate,
           newM.submittedDate,
           newM.counted,
@@ -601,7 +622,7 @@ const updateInvoice = async (req, res) => {
             invoiceId,
             oldM._id,
             newM.amount,
-            newM.status=="paid" ? "paid" : "unpaid",
+            newM.status == "paid" ? "paid" : "unpaid",
             newM.dueDate,
             newM.submittedDate,
             newM.counted,
@@ -628,7 +649,7 @@ const updateInvoice = async (req, res) => {
         });
       }
 
-      deletedArr.push(oldM);      
+      deletedArr.push(oldM);
     }
 
     // ---------------- APPLY MILESTONE CHANGES ----------------
@@ -639,7 +660,7 @@ const updateInvoice = async (req, res) => {
 
     for (const m of deletedArr) {
       oldInvoice.milestones.id(m._id)?.remove();
-       await deleteMilestoneFromBuckets(
+      await deleteMilestoneFromBuckets(
         invoiceId,
         m._id,
         m.dueDate
@@ -662,7 +683,7 @@ const updateInvoice = async (req, res) => {
       await Customer.findByIdAndUpdate(
         oldInvoice.customerId,
         { $inc: { totalUdhar: dueBalanceDiff } },
-      { session }
+        { session }
       );
     }
     await oldInvoice.save({ session });
@@ -864,7 +885,7 @@ const paidMilestones = async (req, res) => {
       );
 
       // paidMilestonesList can have only one milestone only
-      if( paidMilestonesList.length > 1 ) {
+      if (paidMilestonesList.length > 1) {
         return res.status(500).json({
           success: false,
           message: "Multiple uncounted paid milestones found. Data integrity issue.",
@@ -1124,13 +1145,13 @@ const deleteInvoice = async (req, res) => {
 
     // check invoice payment mode is debt then reduce customer total udhar
     if (invoice.paymentMode === "debt") {
-     
+
       // recalculate total paid amount from milestones
       let milestonePaidAmount = 0;
       for (const m of invoice.milestones) {
         if ((m.status || "").toLowerCase() === "paid") {
           milestonePaidAmount += m.amount || 0;
-        }  
+        }
         // no need to check partial amount as if milestone is fully paid then only considered
       }
 
