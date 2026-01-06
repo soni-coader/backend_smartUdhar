@@ -35,31 +35,38 @@ async function saveMilestoneBucketB(
   return await milestoneBucketB.save();
 }
 
-// create frequency invoice_id, 
-// prevUnpaidInvoiceCNT 
-// gapBetweenInvoice
-
-async function createFrequencyInvoiceData(
+// update in bucket B
+async function upsertMilestoneBucketB(
   invoiceId,
-  prevUnpaidInvoiceCNT,
-  gapBetweenInvoice,
+  milestoneId,
+  amount,
+  invoiceStatusType,
+  dueDate,
+  submittedDate,
+  counted = false,
   customer_id,
   store_id,
   storeProfile_id
 ) {
-  // Your logic to create frequency invoice data
-  const frequencyData = new InvoiceFrequency({
-    invoice_id: invoiceId,
-    prevUnpaidInvoiceCNT,
-    gapBetweenInvoice,
-    customer_id,
-    store_id,
-    storeProfile_id
-  });
-  return await frequencyData.save();
+  return await MilestoneBucketB.findOneAndUpdate(
+    { invoiceId, milestoneId },
+    {
+      $set: {
+        amount,
+        invoiceStatusType,
+        dueDate,
+        submittedDate,
+        counted,
+        customer_id,
+        store_id,
+        storeProfile_id
+      }
+    },
+    { new: true, upsert: true }
+  );
 }
 
-// save milestone into saveMilestoneBucketA
+
 async function saveMilestoneBucketA(
   invoiceId,
   milestoneId,
@@ -85,6 +92,38 @@ async function saveMilestoneBucketA(
     storeProfile_id
   });
   return await milestoneBucketA.save();
+}
+
+
+// update mielstone in MilestoneBucketA 
+async function upsertMilestoneBucketA(
+  invoiceId,
+  milestoneId,
+  amount,
+  invoiceStatusType,
+  dueDate,
+  submittedDate,
+  counted = false,
+  customer_id,
+  store_id,
+  storeProfile_id
+) {
+  return await MilestoneBucketA.findOneAndUpdate(
+    { invoiceId, milestoneId },   // unique key
+    {
+      $set: {
+        amount,
+        invoiceStatusType,
+        dueDate,
+        submittedDate,
+        counted,
+        customer_id,
+        store_id,
+        storeProfile_id
+      }
+    },
+    { new: true, upsert: true }
+  );
 }
 
 
@@ -135,6 +174,117 @@ async function addMilestoneToBuckets(
   }
 }
 
+async function addOrUpdateMilestoneToBuckets(
+  invoiceId,
+  milestoneId,
+  amount,
+  invoiceStatusType,
+  dueDate,
+  submittedDate,
+  counted = false,
+  customer_id,
+  store_id,
+  storeProfile_id
+) {
+  const currentDate = moment().startOf('day').toDate();
+  const dueDateObj = moment(dueDate).startOf('day').toDate();
+
+  if (dueDateObj < currentDate) {
+    // Past due → Bucket A
+
+    // Remove from Bucket B if exists
+    await MilestoneBucketB.deleteOne({ invoiceId, milestoneId });
+
+    return await upsertMilestoneBucketA(
+      invoiceId,
+      milestoneId,
+      amount,
+      invoiceStatusType,
+      dueDate,
+      submittedDate,
+      counted,
+      customer_id,
+      store_id,
+      storeProfile_id
+    );
+  } else {
+    // Today or future → Bucket B
+
+    // Remove from Bucket A if exists
+    await MilestoneBucketA.deleteOne({ invoiceId, milestoneId });
+
+    return await upsertMilestoneBucketB(
+      invoiceId,
+      milestoneId,
+      amount,
+      invoiceStatusType,
+      dueDate,
+      submittedDate,
+      counted,
+      customer_id,
+      store_id,
+      storeProfile_id
+    );
+  }
+}
+
+
+async function deleteMilestoneFromBuckets(invoiceId, milestoneId, dueDate) {
+  const currentDate = moment().startOf('day').toDate();
+  const dueDateObj = moment(dueDate).startOf('day').toDate();
+
+  if (dueDateObj < currentDate) {
+    // Past due → Bucket A
+    const result = await MilestoneBucketA.deleteOne({ invoiceId, milestoneId });
+    return { bucket: 'A', deletedCount: result.deletedCount };
+  } else {
+    // Today or future → Bucket B
+    const result = await MilestoneBucketB.deleteOne({ invoiceId, milestoneId });
+    return { bucket: 'B', deletedCount: result.deletedCount };
+  }
+}
+
+
+// delete milestone from both buckets using only invoiceId
+async function deleteMilestoneFromBothBuckets(invoiceId) {
+  await MilestoneBucketA.deleteMany({ invoiceId });
+  await MilestoneBucketB.deleteMany({ invoiceId });
+}
+
+
+// Delete data from frequency invoice table
+async function deleteFrequencyInvoiceData(invoiceId) {
+  await InvoiceFrequency.deleteMany({ invoice_id: invoiceId });
+}
+
+
+// create frequency invoice_id, 
+// prevUnpaidInvoiceCNT 
+// gapBetweenInvoice
+
+async function createFrequencyInvoiceData(
+  invoiceId,
+  prevUnpaidInvoiceCNT,
+  gapBetweenInvoice,
+  customer_id,
+  store_id,
+  storeProfile_id
+) {
+  // Your logic to create frequency invoice data
+  const frequencyData = new InvoiceFrequency({
+    invoice_id: invoiceId,
+    prevUnpaidInvoiceCNT,
+    gapBetweenInvoice,
+    customer_id,
+    store_id,
+    storeProfile_id
+  });
+  return await frequencyData.save();
+}
+
+
+
+
 // customer table operations prevUnpaid prevInvoiceDate totalUdhar TotalPaid recentUpdatedTrxDate durationConsistency vendorScore 
 
 // when invoice is created/updated/paid, update customer credit data accordingly
@@ -171,6 +321,7 @@ async function updateCustomerCreditData(customerId, data = {}) {
     { new: true }
   );
 }
+
 
 
 // Now rollback above Database operations if needed
@@ -573,6 +724,13 @@ module.exports = {
   saveMilestoneBucketB,
   addMilestoneToBuckets,
   saveMilestoneBucketA,
+  addOrUpdateMilestoneToBuckets,
+  deleteMilestoneFromBuckets,
+  upsertMilestoneBucketB,
+  upsertMilestoneBucketA,
+  deleteMilestoneFromBothBuckets,
+  deleteFrequencyInvoiceData,
+
   createFrequencyInvoiceData,
   updateCustomerCreditData,
 
