@@ -290,7 +290,7 @@ const createInvoice = async (req, res) => {
 
 
       CustomerDetails.prevUnpaid += 1;
-      CustomerDetails.totalUdhar += invoiceData.dueBalance || 0;
+      CustomerDetails.totalUdhar += invoiceData.total || 0;
       CustomerDetails.totalPaid += invoiceData.totalReceived || 0;
 
       // check current month is different than month comming from CustomerDetails.recentUpdatedTrxDate
@@ -304,9 +304,9 @@ const createInvoice = async (req, res) => {
         CustomerDetails.durationConsistency += 1;
       }
       CustomerDetails.recentUpdatedTrxDate = moment()
-      .tz("Asia/Kolkata")
-      .startOf("day")
-      .toDate();
+        .tz("Asia/Kolkata")
+        .startOf("day")
+        .toDate();
 
 
 
@@ -557,6 +557,7 @@ const updateInvoice = async (req, res) => {
         newM._id = addedMilestone._id;
         createdArr.push(newM);
 
+
         await addOrUpdateMilestoneToBuckets(
           invoiceId,
           addedMilestone._id,
@@ -671,11 +672,26 @@ const updateInvoice = async (req, res) => {
     }
 
     for (const m of deletedArr) {
-      oldInvoice.milestones.id(m._id)?.remove();
+      // Remove milestone safely from the array (Mongoose subdoc remove() is deprecated)
+      oldInvoice.milestones.pull({ _id: m._id });
+
       await deleteMilestoneFromBuckets(
         invoiceId,
         m._id,
         m.dueDate
+      );
+    }
+
+    // ---------------- CUSTOMER UDHAR ADJUSTMENT ----------------
+    const oldDueBalance = oldInvoice.total || 0;
+    const newDueBalance = req.body.total || 0;
+    const dueBalanceDiff = newDueBalance - oldDueBalance;
+
+    if (dueBalanceDiff !== 0) {
+      await Customer.findByIdAndUpdate(
+        oldInvoice.customerId,
+        { $inc: { totalUdhar: dueBalanceDiff } },
+        { session }
       );
     }
 
@@ -686,18 +702,6 @@ const updateInvoice = async (req, res) => {
       updatedAt: new Date(),
     });
 
-    // ---------------- CUSTOMER UDHAR ADJUSTMENT ----------------
-    const oldDueBalance = oldInvoice.dueBalance || 0;
-    const newDueBalance = req.body.dueBalance || 0;
-    const dueBalanceDiff = newDueBalance - oldDueBalance;
-
-    if (dueBalanceDiff !== 0) {
-      await Customer.findByIdAndUpdate(
-        oldInvoice.customerId,
-        { $inc: { totalUdhar: dueBalanceDiff } },
-        { session }
-      );
-    }
     await oldInvoice.save({ session });
 
     await session.commitTransaction();
@@ -1167,9 +1171,16 @@ const deleteInvoice = async (req, res) => {
         // no need to check partial amount as if milestone is fully paid then only considered
       }
 
-      customer.totalUdhar = Math.max(0, customer.totalUdhar - (invoice.dueBalance || 0));
       customer.prevUnpaid = Math.max(0, customer.prevUnpaid - 1);
-      customer.totalPaid = Math.max(0, milestonePaidAmount + (invoice.totalReceived || 0));
+      customer.totalUdhar = Math.max(0, customer.totalUdhar - (invoice.total || 0));
+
+      const deduction = milestonePaidAmount + (invoice.totalReceived || 0);
+
+      customer.totalPaid = Math.max(
+        0,
+        customer.totalPaid - Math.max(0, deduction)
+      );
+
       await customer.save({ session });
 
       // deleteFrequencyInvoiceData function call
