@@ -29,6 +29,8 @@ const Customer = require(path.join(
   "../../../models/store/customer/customer"
 ));
 
+const InvoiceFrequency = require("../../../models/store/invoice/frequency");
+
 const paymentHistoryConsistency = require("../../../models/store/creditScore/paymentHistoryConsistency");
 const {
   calculateGroup01,
@@ -45,7 +47,7 @@ const ProductHistory = require("../../../models/store/product/ProductHistory");
 
 const MilestoneBucketB = require("../../../models/store/invoice/milestoneB");
 const MilestoneBucketA = require("../../../models/store/invoice/milestoneA");
-const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets } = require("../creditScore/smarScoreCTR");
+const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets } = require("../creditScore/smarScoreCTR");
 
 const createInvoice = async (req, res) => {
   const session = await mongoose.startSession();
@@ -270,19 +272,21 @@ const createInvoice = async (req, res) => {
         ? moment().diff(moment(CustomerDetails.prevInvoiceDate), "days")
         : 0;
 
-
       // save data in frequency invoice table
-      await FrequencyInvoice.create(
-        {
-          invoice_id: newInvoice._id,
-          prevUnpaidInvoiceCNT: CustomerDetails.prevUnpaid,
-          gapBetweenInvoice: gapBetweenInvoice,
-          customer_id: invoiceData.customerId,
-          store_id: invoiceData.store_id,
-          storeProfile_id: invoiceData.storeProfile_id,
-        },
+      await InvoiceFrequency.create(
+        [
+          {
+            invoice_id: newInvoice._id,
+            prevUnpaidInvoiceCNT: CustomerDetails.prevUnpaid,
+            gapBetweenInvoice: gapBetweenInvoice,
+            customer_id: invoiceData.customerId,
+            store_id: invoiceData.store_id,
+            storeProfile_id: invoiceData.storeProfile_id,
+          }
+        ],
         { session }
       );
+
 
 
       CustomerDetails.prevUnpaid += 1;
@@ -299,13 +303,16 @@ const createInvoice = async (req, res) => {
       ) {
         CustomerDetails.durationConsistency += 1;
       }
-      CustomerDetails.recentUpdatedTrxDate = currentMoment.format("YYYY-MM-DD");
+      CustomerDetails.recentUpdatedTrxDate = moment()
+      .tz("Asia/Kolkata")
+      .startOf("day")
+      .toDate();
 
 
 
       // save unpaid milestones into MilestoneBucketB model and MilestoneBucketA model based on due date of milestone
       // if due date is today date and furthur upcoming date then save into MilestoneBucketB else check status is not paid then save into MilestoneBucketA if status is paid then give error as previois date cannot be paid
-      const milestones = invoiceData.milestones || [];
+      const milestones = newInvoice.milestones || [];
       const todayMoment = moment().tz("Asia/Kolkata").startOf("day");
 
       for (const m of milestones) {
@@ -319,14 +326,15 @@ const createInvoice = async (req, res) => {
 
         if (status !== "paid") {
           const payload = {
+            invoiceId: newInvoice._id,
             milestoneId: m._id,
             amount: m.amount,
             invoiceStatusType: "unpaid",
             dueDate: m.dueDate,
             counted: false,
-            customer_id: invoiceData.customerId,
-            store_id: invoiceData.store_id,
-            storeProfile_id: invoiceData.storeProfile_id,
+            customer_id: newInvoice.customerId,
+            store_id: newInvoice.store_id,
+            storeProfile_id: newInvoice.storeProfile_id,
           };
 
           if (dueDateMoment.isSameOrAfter(todayMoment)) {
@@ -340,7 +348,11 @@ const createInvoice = async (req, res) => {
     }
 
 
-    CustomerDetails.prevInvoiceDate = moment().tz("Asia/Kolkata").format("YYYY-MM-DD");
+    CustomerDetails.prevInvoiceDate = moment()
+      .tz("Asia/Kolkata")
+      .startOf("day")
+      .toDate();
+
     // ✅ Update Customer's credit score
     CustomerDetails.creditScore = totalCreditScore;
     await CustomerDetails.save({ session });

@@ -21,10 +21,10 @@ const customerSchema = new mongoose.Schema({
   creditScore: { type: Number, default: 100 },
   image: { type: String, default: "" },
   prevUnpaid : { type: Number, default: 0 },// number unpaid invoices ex 2 inovoices are unpaid
-  prevInvoiceDate: { type: String, default: null },
+  prevInvoiceDate: { type: Date, default: null },
   totalUdhar: { type: Number, default: 0 },
   totalPaid: { type: Number, default: 0 },
-  recentUpdatedTrxDate: { type: String, default: null },
+  recentUpdatedTrxDate: { type: Date, default: null },
   durationConsistency: { type: Number, default: 0 },
   vendorScore: { type: Number, default: 10 },
   store_id: {
