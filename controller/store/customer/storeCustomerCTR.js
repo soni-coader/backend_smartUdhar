@@ -7,6 +7,7 @@ const Invoice = require(path.join(
 ));
 const XLSX = require("xlsx");
 const moment = require("moment-timezone");
+const { getAnchoredFrame, syncVendorScoreUdharMonthly } = require("../creditScore/smarScoreCTR");
 
 const createCustomer = async (req, res) => {
   const imagePath = req.file ? `${req.file.filename}` : "";
@@ -93,13 +94,21 @@ const updateCustomer = async (req, res) => {
   try {
     const { id } = req.body;
     const _id = id;
+
     if (!_id || !mongoose.Types.ObjectId.isValid(_id)) {
       return res
         .status(400)
         .json({ success: false, message: "Valid _id is required" });
     }
 
-    // Discard customId and _id from the update object
+    // Fetch existing vendorScore
+    const existingCustomer = await Customer.findById(_id).select("vendorScore store_id storeProfile_id");
+    if (!existingCustomer) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Customer not found" });
+    }
+
     const { _id: __, customId: ___, ...updateFields } = req.body;
 
     const updatedCustomer = await Customer.findByIdAndUpdate(
@@ -108,22 +117,37 @@ const updateCustomer = async (req, res) => {
       { new: true }
     );
 
-    if (!updatedCustomer) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Customer not found" });
+    // Sync vendorScore ONLY if changed
+    if (
+      Object.prototype.hasOwnProperty.call(updateFields, "vendorScore") &&
+      updateFields.vendorScore !== existingCustomer.vendorScore
+    ) {
+      const { frameId } = getAnchoredFrame(moment().tz("Asia/Kolkata"));
+
+      await syncVendorScoreUdharMonthly({
+        customer_id: _id,
+        vendorScore: updateFields.vendorScore,
+        store_id: existingCustomer.store_id,
+        storeProfile_id: existingCustomer.storeProfile_id,
+        frameId,
+      });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Customer updated",
+      message: "Customer updated successfully",
       customer: updatedCustomer,
     });
+
   } catch (error) {
-    console.error("Update error:", error);
-    res.status(500).json({ success: false, message: "Server error" + error.message });
+    console.error("Update customer error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
   }
 };
+
 
 const deleteCustomer = async (req, res) => {
   try {

@@ -24,9 +24,10 @@ const customerSchema = new mongoose.Schema({
   prevInvoiceDate: { type: Date, default: null },
   totalUdhar: { type: Number, default: 0 },
   totalPaid: { type: Number, default: 0 },
-  recentUpdatedTrxDate: { type: Date, default: null },
+  recentUpdatedTrxDate: { type: Date, default: null }, // used for relationship duration
+  recentCashDebtUpdatedTrxDate: { type: Date, default: null }, // use for paid vs pending ratio.
   durationConsistency: { type: Number, default: 0 },
-  vendorScore: { type: Number, default: 10 },
+  vendorScore: { type: Number, default: -1 },
   store_id: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "store",

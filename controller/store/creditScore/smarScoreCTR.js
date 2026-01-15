@@ -5,6 +5,7 @@ const InvoiceFrequency = require("../../../models/store/invoice/frequency");
 const Customer = require("../../../models/store/customer/customer");
 const Invoice = require("../../../models/store/invoice/invoice");
 const SmartScoreSnapShot = require("../../../models/store/creditScore/smartScoreSnapShot");
+const udharMonthly = require("../../../models/store/invoice/udharMonthly");
 // import frequency table
 
 // creating global object for smart score calculation
@@ -16,14 +17,49 @@ const SmartScoreSnapShot = require("../../../models/store/creditScore/smartScore
 // reviewScore:	50 
 
 const SmartScoreSnapShotDefualtValues = {
-  timelyScore:182,
-  frequencyScore: 74,
-  ratioScore: 55,
-  durationScore: 45,
-  reviewScore: 50,  
+  timelyScore: 135,
+  frequencyScore: 60,
+  ratioScore: 45,
+  durationScore: 0,
+  reviewScore: 30,
 };
 
- 
+function getAnchoredFrame(date, anchorDay = 28) {
+  const d = moment(date).tz("Asia/Kolkata").startOf("day");
+
+  let start = d.clone().date(anchorDay);
+  if (d.date() < anchorDay) {
+    start = start.subtract(1, "month");
+  }
+
+  // Inclusive end date → last moment of previous day
+  const end = start
+    .clone()
+    .add(1, "month")
+    .subtract(1, "day")
+    .endOf("day");
+
+  return {
+    frameId: `${start.format("YYYY-MM")}-${anchorDay}`,
+    startDate: start.toDate(), // inclusive
+    endDate: end.toDate(),     // inclusive
+  };
+}
+
+
+//  this will work for global date selection
+// score create date 28 jan 2026 then frame id will be 2026-01-28 
+const nowFrame = getAnchoredFrame(moment().tz("Asia/Kolkata"));
+// we want prev frame id and their starting and ending date
+// now frame pass to below function and will return frameId 2025-12-28
+// starting Date : 28-12-2025
+// ending Date : 27-01-2026
+const prevFrame = getAnchoredFrame(
+  moment(nowFrame.startDate).subtract(1, "day")
+);
+
+
+
 
 // Bucket A carry only upaid milestones
 // Bucket B carry all milestones
@@ -453,207 +489,326 @@ async function rollbackCustomerCreditData(invoiceId) {
   );
 }
 
+
+
+
+
+// save monthly udhar record
+async function upsertUdharMonthly({
+  customer_id,
+  store_id,
+  storeProfile_id,
+  udharAmount = 0,
+  paidAmount = 0,
+  trxType = "debt",
+}) {
+  const { frameId } = getAnchoredFrame(moment().tz("Asia/Kolkata"));
+
+  return await udharMonthly.findOneAndUpdate(
+    {
+      customer_id,
+      store_id,
+      storeProfile_id,
+      frameId,
+      trxType,
+    },
+    [
+      {
+        $set: {
+          totalUdhar: {
+            $max: [
+              0,
+              { $add: ["$totalUdhar", udharAmount] }
+            ],
+          },
+          totalPaid: {
+            $max: [
+              0,
+              { $add: ["$totalPaid", paidAmount] }
+            ],
+          },
+        },
+      },
+      {
+        $setOnInsert: {
+          customer_id,
+          store_id,
+          storeProfile_id,
+          frameId,
+          trxType,
+        },
+      },
+    ],
+    {
+      upsert: true,
+      new: true,
+      runValidators: true,
+    }
+  );
+}
+
+
+async function reverseUdharOnInvoiceDelete({
+  customer_id,
+  store_id,
+  storeProfile_id,
+  udharAmount = 0,
+  paidAmount = 0,
+  invoiceDate, // REQUIRED
+  trxType = 'debt',
+}) {
+  try {
+    if (!customer_id || !store_id || !storeProfile_id || !invoiceDate || !trxType) {
+      throw new Error("Missing required identifiers for udhar reversal");
+    }
+
+    const { frameId } = getAnchoredFrame(moment(invoiceDate)
+      .tz("Asia/Kolkata"));
+
+    return await udharMonthly.findOneAndUpdate(
+      {
+        customer_id,
+        store_id,
+        storeProfile_id,
+        frameId,
+        trxType,
+      },
+      [
+        {
+          $set: {
+            totalUdhar: {
+              $max: [
+                0,
+                { $subtract: ["$totalUdhar", Math.abs(udharAmount)] },
+              ],
+            },
+            totalPaid: {
+              $max: [
+                0,
+                { $subtract: ["$totalPaid", Math.abs(paidAmount)] },
+              ],
+            },
+          },
+        },
+      ],
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+  } catch (error) {
+    console.error("Udhar reversal failed", {
+      customer_id,
+      store_id,
+      storeProfile_id,
+      error: error.message,
+    });
+    throw error;
+  }
+}
+
+/**
+ * Sync vendorScore to udharMonthly
+ * - Create record if not exists
+ * - Update vendorScore if exists
+ */
+const syncVendorScoreUdharMonthly = async ({
+  customer_id,
+  vendorScore,
+  store_id,
+  storeProfile_id,
+  frameId,
+}) => {
+  if (!customer_id || !store_id || !storeProfile_id || !frameId) return;
+
+  await udharMonthly.findOneAndUpdate(
+    {
+      customer_id,
+      store_id,
+      storeProfile_id,
+      frameId,
+      trxType: "debt",
+    },
+    {
+      $set: { vendorScore },
+      $setOnInsert: {
+        customer_id,
+        store_id,
+        storeProfile_id,
+        frameId,
+        trxType: "debt",
+        totalUdhar: 0,
+        totalPaid: 0,
+      },
+    },
+    {
+      upsert: true,
+      new: true,
+    }
+  );
+};
+
+
 // fetch all milestone from bucketA and fetch milestone from bucketb basedon on previous month first data and last date only
 // that means from bucketB fetch milestone which are created only in previous month including first date and last date
-async function TimelyPayment(customer_id, store_id, storeProfile_id) {
-  const startOfPrevMonth = moment().subtract(1, 'months').startOf('month').toDate();
-  const endOfPrevMonth = moment().subtract(1, 'months').endOf('month').toDate();
-  const milestonesA = await MilestoneBucketA.find({ customer_id, store_id, storeProfile_id }); // fetch all from bucketA based on store_id and storeProfile_id
+async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
+  const startOfPrevMonth = prevFrame.startDate;
+  const endOfPrevMonth = prevFrame.endDate;
+
+
+  const milestonesA = await MilestoneBucketA.find({ customer_id, store_id, storeProfile_id });
   const milestonesB = await MilestoneBucketB.find({
-    customer_id, store_id, storeProfile_id, dueDate: { $gte: startOfPrevMonth, $lte: endOfPrevMonth }
+    customer_id,
+    store_id,
+    storeProfile_id,
+    dueDate: { $gte: startOfPrevMonth, $lte: endOfPrevMonth }
   });
-  // add bucketA and bucketB milestones in variable allMilestones
-  const allMilestones = milestonesA.concat(milestonesB);
-  // length of allMilestones
-  const totalMilestones = allMilestones.length;
-  // total earn pointed from allMilestones
-  // traverse allMilestones and get point for each milestone based on todays date and due date
-  //  BehaviorScore
 
-  // Early Paid       +3
-  // On-Time Paid       +2
-  // Delay Paid ≤7      +1
-  // Delay Paid >7        –3
+  const allMilestones = [...milestonesA, ...milestonesB];
+  const totalMilestones = allMilestones.length || 0;
 
-  // UNPAID MILESTONES
-  // BehaviorScore
-  // Unpaid Future (due date not reached )   +0
-  // Unpaid Overdue ≤7         –1
-  // Unpaid Overdue >7         –3
-  const delayDaysVar7 = 7;
+
+
   let totalEarnedPoints = 0;
-  const saveUnpaidMilestones = [];  
-  const today = moment().toDate();
-  for (const milestone of allMilestones) {
-    const submittedDate = moment(milestone.submittedDate).toDate();
-    if (milestone.invoiceStatusType.toLowerCase() === "paid") {
-      if (moment(milestone.submittedDate).isBefore(submittedDate, 'day')) {
-        totalEarnedPoints += 3; // Early Paid
-      } else if (moment(milestone.submittedDate).isSame(submittedDate, 'day')) {
-        totalEarnedPoints += 2; // On-Time Paid
-      } else {
-        const delayDays = moment(milestone.submittedDate).diff(submittedDate, 'days');
-        if (delayDays <= delayDaysVar7) {
-          totalEarnedPoints += 1; // Delay Paid ≤7
-        } else {
-          totalEarnedPoints -= 3; // Delay Paid >7
-        }
+  const unpaidMilestones = [];
+  const today = moment();
+
+  for (const m of allMilestones) {
+    const dueDate = moment(m.dueDate);
+    const submittedDate = m.submittedDate ? moment(m.submittedDate) : null;
+
+    if (m.invoiceStatusType === "paid") {
+      // throw erro if !submittedDate
+      if (!submittedDate) {
+        const error = new Error("submittedDate is required");
+        error.statusCode = 400; // Bad Request
+        throw error;
       }
-    } else { // unpaid milestones
-      saveUnpaidMilestones.push(milestone);
-      if (moment(today).isBefore(submittedDate, 'day')) {
-        totalEarnedPoints += 0; // Unpaid Future
-      } else {
-        const overdueDays = moment(today).diff(submittedDate, 'days');
-        if (overdueDays <= delayDaysVar7) {
-          totalEarnedPoints -= 1; // Unpaid Overdue ≤7
-        }
-        else {
-          totalEarnedPoints -= 3; // Unpaid Overdue >7
-        }
+      if (submittedDate.isBefore(dueDate, "day")) totalEarnedPoints += 3;
+      else if (submittedDate.isSame(dueDate, "day")) totalEarnedPoints += 2;
+      else {
+        const delay = submittedDate.diff(dueDate, "days");
+        totalEarnedPoints += delay <= 7 ? 1 : -3;
+      }
+    } else {
+      unpaidMilestones.push(m);
+      // milestone is unpaid and deuDate has been gone
+      if (!submittedDate && today.isAfter(dueDate)) {
+        const overdue = today.diff(dueDate, "days");
+        totalEarnedPoints += overdue <= 7 ? -1 : -3;
       }
     }
   }
-  //  return {
-  //      totalMilestones,
-  //      totalEarnedPoints
-  //  };
-  // calculate rawScore
-  // maxpoint = 3, minpoint = -3 maaxPoint for all milestones = 120
-  const maxPointsPerMilestone =   3;
-  const TotalPointForTimelyPayment = 270;
-  const rawScore = Math.max(0, (totalEarnedPoints / (totalMilestones * maxPointsPerMilestone)) * TotalPointForTimelyPayment);
 
-  //rollback condition
-  // check last inserted smartScoreSnapShot for timely score and if nothing is there then consider SmartScoreSnapShotDefualtValues.timelyScore
-  const previousSmartScoreSnapShot = await SmartScoreSnapShot.findOne({ customer_id, store_id, storeProfile_id }).sort({ createdAt: -1 });
-  const previousTimelyScore = previousSmartScoreSnapShot ? previousSmartScoreSnapShot.timelyScore : SmartScoreSnapShotDefualtValues.timelyScore;
+  const rawScore = Math.max(
+    0,
+    (totalEarnedPoints / (totalMilestones * 3)) * 270
+  );
 
-  //   — Apply rolling model (stability formula)
-  const finalScore = (previousTimelyScore * 0.70) + (rawScore * 0.30);
 
-  // Delete milestones from Bucket A based on customer_id after calculation and then save saveUnpaidMilestones to Bucket A
-  await MilestoneBucketA.deleteMany({ customer_id, store_id, storeProfile_id });
-  for (const milestone of saveUnpaidMilestones) {
-    const newMilestoneA = new MilestoneBucketA({
-      invoiceId: milestone.invoiceId,
-      milestoneId: milestone.milestoneId,
-      amount: milestone.amount,
-      invoiceStatusType: milestone.invoiceStatusType,
-      dueDate: milestone.dueDate,
-      submittedDate: milestone.submittedDate,
-      counted: milestone.counted,
-      customer_id: milestone.customer_id,
-      store_id: milestone.store_id,
-      storeProfile_id: milestone.storeProfile_id
-    });
-    await newMilestoneA.save();
+
+  const previousScore = prevSnap
+    ? prevSnap.timelyScore
+    : SmartScoreSnapShotDefualtValues.timelyScore;
+
+  let finalScore = 0;
+  if (totalMilestones == 0) {
+    return {
+      totalEarnedPoints: 0,
+      rawScore: 0,
+      finalScore: previousScore
+    };
+  } else {
+    finalScore = (previousScore * 0.7) + (rawScore * 0.3);
   }
 
-  return {
-    totalEarnedPoints,
-    rawScore,
-    finalScore
-  };
+  await MilestoneBucketA.deleteMany({ customer_id, store_id, storeProfile_id });
+  await MilestoneBucketA.insertMany(unpaidMilestones);
 
-
+  return { totalEarnedPoints, rawScore, finalScore };
 }
 
+// createdAt
 // for frequency invoice data fetch prevUnpaidInvoiceCNT and gapBetweenInvoice
-async function fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id) {
-  const frequencyData = await InvoiceFrequency.find({ customer_id, store_id, storeProfile_id });
-  if (!frequencyData) {
-    return {
-      earnPoint: 0,
-      rawScore: 0,
-      finalScore: 0
-    };
+async function fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id, prevSnap) {
+  const startOfPrevMonth = prevFrame.startDate;
+  const endOfPrevMonth   = prevFrame.endDate;
+
+
+  const frequencyData = await InvoiceFrequency.find({
+    customer_id, store_id, storeProfile_id,
+    createdAt: { $gte: startOfPrevMonth, $lte: endOfPrevMonth }
+  });
+
+  const previousScore = prevSnap
+    ? prevSnap.frequencyScore
+    : SmartScoreSnapShotDefualtValues.frequencyScore;
+
+
+  if (!frequencyData.length) return { earnPoint: 0, rawScore: 0, finalScore: previousScore };
+
+  let earnPoint = 0;
+
+  for (const f of frequencyData) {
+    const gap = Math.max(0, f.gapBetweenInvoice || 0);
+
+    if (f.prevUnpaidInvoiceCNT === 0) {
+      earnPoint += gap >= 7 ? 20 : 10;
+    } else if (f.prevUnpaidInvoiceCNT <= 2) {
+      earnPoint -= 10;
+    } else {
+      earnPoint -= 20;
+    }
   }
 
-  // | Behavior    | Condition                         | Points |
-  // | 🟢 GOOD     | No unpaid invoices + gap ≥ 7 days | +20    |
-  // | 🟡 MEDIUM   | No unpaid invoices + gap < 7 days | +10    |
-  // | 🔴 BAD      | 1–2 active unpaid invoices        | -10    |
-  // | 🔥 VERY BAD | 3+ active unpaid invoices         | -20    |
-
-  // iterate frequencyData and calculate points
-  const earnPoint = 0;
-  for (const data of frequencyData) {
-    let points = 0;
-    if (data.prevUnpaidInvoiceCNT === 0) {
-      if (data.gapBetweenInvoice >= 7) {
-        points = 20; // GOOD
-      } else {
-        points = 10; // MEDIUM
-      }
-    } else if (data.prevUnpaidInvoiceCNT >= 1 && data.prevUnpaidInvoiceCNT <= 2) {
-      points = -10; // BAD
-    }
-    else if (data.prevUnpaidInvoiceCNT >= 3) {
-      points = -20; // VERY BAD
-    }
-    earnPoint += points;
-  }
+  // this will keep always positive value
   earnPoint = Math.max(0, earnPoint);
 
-   // check last inserted smartScoreSnapShot for frequency score and if nothing is there then consider SmartScoreSnapShotDefualtValues.frequencyScore
-  const previousSmartScoreSnapShot = await SmartScoreSnapShot.findOne({ customer_id, store_id, storeProfile_id }).sort({ createdAt: -1 });
-  const previousFrequencyScore = previousSmartScoreSnapShot ? previousSmartScoreSnapShot.frequencyScore : SmartScoreSnapShotDefualtValues.frequencyScore;
-  // calculate rawScore
-  const rawScore = Math.max(0, (earnPoint / (frequencyData.length * 20)) * 120);
-  const finalScore = (previousFrequencyScore * 0.70) + (rawScore * 0.30);
+  // cap maximum possible score, never go beyond maxEarn point
+  const maxEarn = frequencyData.length * 20;
+  earnPoint = Math.min(earnPoint, maxEarn);
 
-  return {
-    earnPoint,
-    rawScore,
-    finalScore
-  };
+  const rawScore = Math.max(
+    0,
+    (earnPoint / (frequencyData.length * 20)) * 120
+  );
+
+  const finalScore = (previousScore * 0.7) + (rawScore * 0.3);
+
+  return { earnPoint, rawScore, finalScore };
 }
 
-async function paidVsPendingScore(customer_id, store_id, storeProfile_id) {
-  const customers = await Customer.find({ customer_id, store_id, storeProfile_id });
-  let totalPaid = 0;
-  let totalUdhar = 0;
 
-  totalPaid += customers.totalPaid || 0;
-  totalUdhar += customers.totalUdhar || 0;
+async function paidVsPendingScore(prevSnap, customer, prevUdhar) {
 
-  //     PaidRatio = (TotalPaidAmount / TotalUdharAmount) × 100
-  //  
-  //     Using the behaviour table:
-  //     95–100 → 90
-  //     80–94 → 70–89 (linear)
-  //     50–79 → 40–69 (linear)
-  //     <50 → 0–39 (linear)
+  if (!prevUdhar) { // no data in that frame
+    const previousScore = prevSnap // check prev snap
+      ? prevSnap.paidVsPendingScore
+      : SmartScoreSnapShotDefualtValues.paidVsPendingScore;
 
-  const paidVsPendingRatio = totalUdhar === 0 ? 1 : totalPaid / totalUdhar;
+    return { ratio: 0, rawScore: 0, finalScore: previousScore };
+  }
+  const totalPaid = customer.totalPaid || 0;
+  const totalUdhar = customer.totalUdhar || 0;
+
+  const ratio = totalUdhar === 0 ? 1 : totalPaid / totalUdhar;
 
   let rawScore = 0;
+  if (ratio >= 1) rawScore = 90;
+  else if (ratio >= 0.8) rawScore = 70 + ((ratio - 0.8) / 0.2) * 19;
+  else if (ratio >= 0.5) rawScore = 40 + ((ratio - 0.5) / 0.3) * 29;
+  else rawScore = (ratio / 0.5) * 39;
 
-  if (paidVsPendingRatio >= 1) {
-    rawScore = 90;
-  } else if (paidVsPendingRatio >= 0.8 && paidVsPendingRatio < 1) {
-    rawScore = 70 + ((paidVsPendingRatio - 0.8) / 0.2 * 19);
-  } else if (paidVsPendingRatio >= 0.5 && paidVsPendingRatio < 0.8) {
-    rawScore = 40 + ((paidVsPendingRatio - 0.5) / 0.3 * 29);
-  } else {
-    rawScore = paidVsPendingRatio / 0.5 * 39;
-  }
+  const previousScore = prevSnap
+    ? prevSnap.paidVsPendingScore
+    : SmartScoreSnapShotDefualtValues.paidVsPendingScore;
 
-   // check last inserted smartScoreSnapShot for paidVsPendingScore and if nothing is there then consider SmartScoreSnapShotDefualtValues.paidVsPendingScore
-  const previousSmartScoreSnapShot = await SmartScoreSnapShot.findOne({ customer_id, store_id, storeProfile_id }).sort({ createdAt: -1 });
-  const previousPaidVsPendingScore = previousSmartScoreSnapShot ? previousSmartScoreSnapShot.paidVsPendingScore : SmartScoreSnapShotDefualtValues.paidVsPendingScore;
-  const finalScore = (previousPaidVsPendingScore * 0.70) + (rawScore * 0.30);
-  if (totalUdhar === 0) {
-    finalScore = previousPaidVsPendingScore; // if no udhar, consider full score
-  }
+  // 🔑 FIX: allow rawScore on first or zero-udhar case
+  const finalScore = (previousScore * 0.7) + (rawScore * 0.3);
 
-  return {
-    paidVsPendingRatio,
-    rawScore,
-    finalScore
-  };
+  return { ratio, rawScore, finalScore };
 }
+
 
 // Duration              Behaviour Type                                	  Meaning	Points
 // 12–24 months	         Loyal	Consistent relationship	                   45
@@ -673,55 +828,35 @@ async function paidVsPendingScore(customer_id, store_id, storeProfile_id) {
 // relation duration calculation from customer table
 
 
-async function relationDurationScore(customer_id, store_id, storeProfile_id) {
-  const customer = await Customer.findById(customer_id, store_id, storeProfile_id);
+async function relationDurationScore(customer, prevSnap, hasPrevActivity) {
+  if (!hasPrevActivity) { // no data in that frame
+    const previousScore = prevSnap // check prev snap
+      ? prevSnap.durationScore
+      : SmartScoreSnapShotDefualtValues.durationScore;
 
-  if (!customer) {
-    throw new Error("Customer not found !!");
+    return { ratio: 0, rawScore: 0, finalScore: previousScore };
   }
-
-  const durationConsistency = Number(customer.durationConsistency || 0);
+  const months = Number(customer.durationConsistency || 0);
   let basePoints = 0;
 
-  if (durationConsistency >= 36) {
-    // 45 base + 6 (24–36) + slow growth after 36
-    basePoints = 45 + (12 * 0.5) + ((durationConsistency - 36) * 0.25);
-  }
-  else if (durationConsistency >= 24) {
-    // incremental growth after 24 months
-    basePoints = 45 + ((durationConsistency - 24) * 0.5);
-  }
-  else if (durationConsistency >= 12) {
-    basePoints = 45;
-  }
-  else if (durationConsistency >= 6) {
-    basePoints = 30;
-  }
-  else if (durationConsistency >= 3) {
-    basePoints = 20;
-  }
-  else if (durationConsistency >= 1) {
-    basePoints = 10;
-  }
+  if (months >= 36) basePoints = 45 + 6 + ((months - 36) * 0.25);
+  else if (months >= 24) basePoints = 45 + ((months - 24) * 0.5);
+  else if (months >= 12) basePoints = 45;
+  else if (months >= 6) basePoints = 30;
+  else if (months >= 3) basePoints = 20;
+  else if (months >= 1) basePoints = 10;
 
-  // Cap score
   const rawScore = Math.min(basePoints, 60);
 
-  // Fetch from DB in real implementation
-    // check last inserted smartScoreSnapShot for durationScore and if nothing is there then consider SmartScoreSnapShotDefualtValues.durationScore
-  const previousSmartScoreSnapShot = await SmartScoreSnapShot.findOne({ customer_id, store_id, storeProfile_id }).sort({ createdAt: -1 });
-  const previousDurationScore = previousSmartScoreSnapShot ? previousSmartScoreSnapShot.durationScore : SmartScoreSnapShotDefualtValues.durationScore;
+  const previousScore = prevSnap
+    ? prevSnap.durationScore
+    : SmartScoreSnapShotDefualtValues.durationScore;
 
-  // Smooth scoring (prevents sudden jumps)
-  const finalScore =
-    (previousDurationScore * 0.70) + (rawScore * 0.30);
+  const finalScore = (previousScore * 0.7) + (rawScore * 0.3);
 
-  return {
-    durationConsistency,
-    rawScore,
-    finalScore
-  };
+  return { months, rawScore, finalScore };
 }
+
 
 //  SHOP OWNER REVIEW SCORE (10% = 60 pts)
 // Shop owner rating is event-based, not monthly.
@@ -736,45 +871,29 @@ async function relationDurationScore(customer_id, store_id, storeProfile_id) {
 // 1 – 2	       	Very Poor	Serious problems		       	       	  1 – 14
 // 0		       	  Fraud / Legal	Dispute, fraud, abuse		          Rating 0 is a hard red flag
 
-async function shopOwnerReviewScore(customer_id, store_id, storeProfile_id) {
-  // Fetch latest review rating from DB
+async function shopOwnerReviewScore(customer, prevSnap) {
 
-  const customer = await Customer.findById(customer_id, store_id, storeProfile_id);
-
-  if (!customer) {
-    throw new Error("Customer not found !!");
-  }
-
-  const vendorScore = Number(customer.vendorScore || 0);
-
+  const rating = Number(customer.vendorScore || 0);
   let rawScore = 0;
 
-  if (vendorScore >= 9) {
-    rawScore = 55 + ((vendorScore - 9) / 1 * 5);
-  } else if (vendorScore >= 7) {
-    rawScore = 45 + ((vendorScore - 7) / 2 * 9);
-  } else if (vendorScore >= 5) {
-    rawScore = 30 + ((vendorScore - 5) / 2 * 14);
-  } else if (vendorScore >= 3) {
-    rawScore = 15 + ((vendorScore - 3) / 2 * 14);
-  } else if (vendorScore >= 1) {
-    rawScore = 1 + ((vendorScore - 1) / 2 * 13);
-  }
+  if (rating >= 9) rawScore = 55 + ((rating - 9) * 5);
+  else if (rating >= 7) rawScore = 45 + ((rating - 7) / 2) * 9;
+  else if (rating >= 5) rawScore = 30 + ((rating - 5) / 2) * 14;
+  else if (rating >= 3) rawScore = 15 + ((rating - 3) / 2) * 14;
+  else if (rating >= 1) rawScore = 1 + ((rating - 1) / 2) * 13;
 
-  // Fetch from DB in real implementation
-  // check last inserted smartScoreSnapShot for review score and if nothing is there then consider SmartScoreSnapShotDefualtValues.reviewScore
-  const previousSmartScoreSnapShot = await SmartScoreSnapShot.findOne({ customer_id, store_id, storeProfile_id }).sort({ createdAt: -1 });
-  const previousReviewScore = previousSmartScoreSnapShot ? previousSmartScoreSnapShot.reviewScore : SmartScoreSnapShotDefualtValues.reviewScore;
-  const finalScore = (previousReviewScore * 0.70) + (rawScore * 0.30);
 
-  if(!previousSmartScoreSnapShot){ // this will run for furst time only when there is no previous score
-    finalScore = previousSmartScoreSnapShot; // if no previous score, previousSmartScoreSnapShot
-  }
-  return {
-    rawScore,
-    finalScore
-  };
+  const previousScore = prevSnap
+    ? prevSnap.reviewScore
+    : SmartScoreSnapShotDefualtValues.reviewScore;
+
+  const finalScore = prevSnap
+    ? (previousScore * 0.7) + (rawScore * 0.3)
+    : rawScore;
+
+  return { rawScore, finalScore };
 }
+
 
 // 🧮 2️  RAW SMART SCORE (0–600)
 // rawSmartScore =
@@ -784,31 +903,113 @@ async function shopOwnerReviewScore(customer_id, store_id, storeProfile_id) {
 // + reviewScore
 // + durationScore
 
-async function calculateRawSmartScore(customer_id, store_id, storeProfile_id) {
-  const timelyData = await TimelyPayment(customer_id, store_id, storeProfile_id);
-  const frequencyData = await fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id);
-  const ratioData = await paidVsPendingScore(customer_id, store_id, storeProfile_id);
-  const durationData = await relationDurationScore(customer_id, store_id, storeProfile_id);
-  const reviewData = await shopOwnerReviewScore(customer_id, store_id, storeProfile_id);
+async function calculateRawSmartScore(req, res) {
+  const { customer_id, store_id, storeProfile_id } = req.params;
+  const prevSnap = await SmartScoreSnapShot
+    .findOne({ customer_id, store_id, storeProfile_id })
+    .sort({ createdAt: -1 });
+  const customer = await Customer.findOne({
+    _id: customer_id,
+    store_id,
+    storeProfile_id
+  });
+
+  if (!customer) {
+    throw new Error("Customer not found");
+  }
+
+
+  const timely = await TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap);
+  const frequency = await fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id, prevSnap);
+
+
+  // I need to add date into moment based on time prev time frame
+
+
+  /* ------------------------------------------------------------------
+     Fetch ALL required monthly records in parallel (optimized)
+  ------------------------------------------------------------------- */
+
+  const [prevUdhar, prevPaid] = await Promise.all([
+
+    // Previous month debt activity
+    udharMonthly.findOne(
+      {
+        customer_id,
+        store_id,
+        storeProfile_id,
+        frameId: prevFrame.frameId,
+        trxType: "debt",
+        $or: [
+          { totalUdhar: { $gt: 0 } },
+          { totalPaid: { $gt: 0 } }
+        ]
+      },
+      { _id: 1 }
+    ).lean(),
+
+    // Previous month cash activity
+    udharMonthly.findOne(
+      {
+        customer_id,
+        store_id,
+        storeProfile_id,
+        frameId: prevFrame.frameId,
+        trxType: "cash",
+        totalPaid: { $gt: 0 }
+      },
+      { _id: 1 }
+    ).lean()
+  ]);
+
+
+
+  const hasPrevActivity = Boolean(prevUdhar || prevPaid);
+
+
+
+  const ratio = await paidVsPendingScore(
+    prevSnap,
+    customer,
+    prevUdhar,
+  )
+
+  const duration = await relationDurationScore(
+    customer,
+    prevSnap,
+    hasPrevActivity,
+  );
+
+
+  const review =
+    customer || customer.vendorScore === -1
+      ? SmartScoreSnapShotDefualtValues.reviewScore
+      : prevUdhar.vendorScore === -1 ? prevSnap.reviewScore
+        : await shopOwnerReviewScore(
+          customer,
+          prevSnap
+        );
+
+
   const rawSmartScore =
-    timelyData.finalScore +
-    frequencyData.finalScore +
-    ratioData.finalScore +
-    durationData.finalScore +
-    reviewData.finalScore;
+    timely.finalScore +
+    frequency.finalScore +
+    ratio.finalScore +
+    duration.finalScore +
+    review.finalScore;
 
   const SmartScore = 300 + Math.min(rawSmartScore, 600);
 
-  
-  return {    
+  return res.status(200).json({
     SmartScore,
-    timelyData,
-    frequencyData,
-    ratioData,
-    durationData,
-    reviewData
-  };
+    timely,
+    frequency,
+    ratio,
+    duration,
+    review
+  });
 }
+
 
 module.exports = {
   saveMilestoneBucketB,
@@ -833,9 +1034,20 @@ module.exports = {
   shiftUnpaidMilestonesFromBtoA,
   deleteFrequencyInvoiceData,
   rollbackCustomerCreditData,
+
+  getAnchoredFrame,
+  upsertUdharMonthly,
+  reverseUdharOnInvoiceDelete,
+  syncVendorScoreUdharMonthly,
+
+
   TimelyPayment,
   fetchFrequencyInvoiceData,
   paidVsPendingScore,
   relationDurationScore,
-  shopOwnerReviewScore
+  shopOwnerReviewScore,
+
+  calculateRawSmartScore,
+  // prevFrame will give date range and frame id
+  prevFrame
 };

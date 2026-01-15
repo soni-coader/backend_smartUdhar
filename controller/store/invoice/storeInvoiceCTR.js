@@ -41,13 +41,17 @@ const {
   deletePaymentHistory,
 } = require("../creditScore/creditScoreCTR");
 
+
+
 const moment = require("moment-timezone");
 const PDFDocument = require("pdfkit-table");
 const ProductHistory = require("../../../models/store/product/ProductHistory");
 
 const MilestoneBucketB = require("../../../models/store/invoice/milestoneB");
 const MilestoneBucketA = require("../../../models/store/invoice/milestoneA");
-const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets } = require("../creditScore/smarScoreCTR");
+const udharMonthlySchema = require("../../../models/store/invoice/udharMonthly");
+
+const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets, upsertUdharMonthly, reverseUdharOnInvoiceDelete } = require("../creditScore/smarScoreCTR");
 
 const createInvoice = async (req, res) => {
   const session = await mongoose.startSession();
@@ -290,19 +294,31 @@ const createInvoice = async (req, res) => {
 
 
       CustomerDetails.prevUnpaid += 1;
-      CustomerDetails.totalUdhar += invoiceData.total || 0;
-      CustomerDetails.totalPaid += invoiceData.totalReceived || 0;
+      const saveTotal = invoiceData.total || 0;
+      const savePaid = invoiceData.totalReceived || 0;
+      CustomerDetails.totalUdhar += saveTotal;
+      CustomerDetails.totalPaid += savePaid;
 
-      // check current month is different than month comming from CustomerDetails.recentUpdatedTrxDate
-      const recentDate = moment(CustomerDetails.recentUpdatedTrxDate);
-      const currentMoment = moment().tz("Asia/Kolkata");
-      if (
-        !CustomerDetails.recentUpdatedTrxDate ||
-        recentDate.month() !== currentMoment.month() ||
-        recentDate.year() !== currentMoment.year()
-      ) {
-        CustomerDetails.durationConsistency += 1;
+      try {
+        await upsertUdharMonthly( 
+          newInvoice.customerId,
+          newInvoice.store_id,
+          newInvoice.storeProfile_id,
+          saveTotal,
+          savePaid, 
+          'debt',
+        );
+      } catch (error) {
+        console.error("Invoice udhar update failed", error.message);
+
+        return res.status(500).json({
+          success: "error",
+          message: "Failed to update udhar monthly data",
+        });
       }
+
+
+
       CustomerDetails.recentUpdatedTrxDate = moment()
         .tz("Asia/Kolkata")
         .startOf("day")
@@ -353,8 +369,26 @@ const createInvoice = async (req, res) => {
       .startOf("day")
       .toDate();
 
+    // check current month is different than month comming from CustomerDetails.recentCashDebtUpdatedTrxDate
+    const recentCashDebtUpdatedTrxDate = moment(CustomerDetails.recentCashDebtUpdatedTrxDate);
+    const currentMoment = moment().tz("Asia/Kolkata");
+    if (
+      !CustomerDetails.recentCashDebtUpdatedTrxDate ||
+      recentCashDebtUpdatedTrxDate.month() !== currentMoment.month() ||
+      recentCashDebtUpdatedTrxDate.year() !== currentMoment.year()
+    ) {
+      CustomerDetails.durationConsistency += 1;
+    }
+
+    // for relationshipDuration 
+    CustomerDetails.recentCashDebtUpdatedTrxDate = moment()
+      .tz("Asia/Kolkata")
+      .startOf("day")
+      .toDate();
+
     // ✅ Update Customer's credit score
     CustomerDetails.creditScore = totalCreditScore;
+
     await CustomerDetails.save({ session });
 
 
@@ -693,6 +727,25 @@ const updateInvoice = async (req, res) => {
         { $inc: { totalUdhar: dueBalanceDiff } },
         { session }
       );
+
+      try {
+        await upsertUdharMonthly(      
+          oldInvoice.customerId,
+          oldInvoice.store_id,
+          oldInvoice.storeProfile_id,
+          dueBalanceDiff,
+          0,
+          oldInvoice.paymentMode.toLowerCase(),
+        );
+      } catch (error) {
+        console.error("Invoice udhar update failed", error.message);
+
+        return res.status(500).json({
+          success: "error",
+          message: "Failed to update udhar monthly data",
+        });
+      }
+
     }
 
     // ---------------- FINAL SAVE ----------------
@@ -848,27 +901,27 @@ const paidMilestones = async (req, res) => {
       .map((m) => m.status.toLowerCase())
       .lastIndexOf("paid");
 
-    const allPaid = milestones.every(
-      (m) => m.status.toLowerCase() === "paid"
-    );
+
 
     // ---------------- FETCH CUSTOMER ----------------
     const customerDetails = await Customer.findById(updatedInvoice.customerId);
 
     // ---------------- UPDATE CONSISTENCY ----------------
-    if (allPaid && customerDetails) {
-      const recentDate = moment(customerDetails.recentUpdatedTrxDate);
+    if (customerDetails) {
+      // update in each case for relation ship duration
+      const recentCashDebtUpdatedTrxDate = moment(customerDetails.recentCashDebtUpdatedTrxDate);
       const currentMoment = moment().tz("Asia/Kolkata");
 
       if (
-        !customerDetails.recentUpdatedTrxDate ||
-        recentDate.month() !== currentMoment.month() ||
-        recentDate.year() !== currentMoment.year()
+        !customerDetails.recentCashDebtUpdatedTrxDate ||
+        recentCashDebtUpdatedTrxDate.month() !== currentMoment.month() ||
+        recentCashDebtUpdatedTrxDate.year() !== currentMoment.year()
       ) {
         customerDetails.durationConsistency += 1;
       }
 
-      customerDetails.recentUpdatedTrxDate = currentMoment.format("YYYY-MM-DD");
+      // for paid vs pending ratio
+      customerDetails.recentCashDebtUpdatedTrxDate = currentMoment.format("YYYY-MM-DD");
     }
 
     // ---------------- UPDATE INVOICE ----------------
@@ -927,6 +980,24 @@ const paidMilestones = async (req, res) => {
           storeProfile.today_collection += paidAmount;
           storeProfile.total_collection += paidAmount;
           customerDetails.totalPaid = (customerDetails.totalPaid || 0) + paidAmount;
+
+          try {
+            await upsertUdharMonthly(      
+              updatedInvoice.customerId,
+              updatedInvoice.store_id,
+              updatedInvoice.storeProfile_id,
+              0,
+              paidAmount,
+              updatedInvoice.paymentMode.toLowerCase(),
+            );
+          } catch (error) {
+            console.error("Invoice udhar update failed", error.message);
+
+            return res.status(500).json({
+              success: "error",
+              message: "Failed to update udhar monthly data",
+            });
+          }
           await storeProfile.save();
         }
 
@@ -1174,12 +1245,34 @@ const deleteInvoice = async (req, res) => {
       customer.prevUnpaid = Math.max(0, customer.prevUnpaid - 1);
       customer.totalUdhar = Math.max(0, customer.totalUdhar - (invoice.total || 0));
 
+
+
       const deduction = milestonePaidAmount + (invoice.totalReceived || 0);
 
       customer.totalPaid = Math.max(
         0,
         customer.totalPaid - Math.max(0, deduction)
       );
+
+      try {
+        await reverseUdharOnInvoiceDelete(
+          invoice.customerId,
+          invoice.store_id,
+          invoice.storeProfile_id,
+          (invoice.total || 0),
+          deduction,
+          invoice.createdAt,
+          invoice.paymentMode.toLowerCase(),
+        );
+      } catch (error) {
+        console.error("Invoice udhar update failed", error.message);
+
+        return res.status(500).json({
+          success: "error",
+          message: "Failed to update udhar monthly data",
+        });
+      }
+
 
       await customer.save({ session });
 
@@ -1427,8 +1520,9 @@ const filterInvoices = async (req, res) => {
 //   return sequenceDocument;
 // };
 
-
 // Find Invoice by ID
+
+
 const findSequenceValue = async (req, res) => {
   try {
     const { storeProfile_id } = req.params;

@@ -35,6 +35,7 @@ const storeSettingsRoutes = require('./routes/store/settings/settingsRoutes');
 const storegeneralSettingsRoutes = require('./routes/store/settings/generalSettingRoutes');
 const storeInvoiceTemplateSettingsRoutes = require('./routes/store/settings/invoiceCustomisation');
 const storeCreditScoreRoutes = require('./routes/store/creditScore/creditScore');
+const smartScoreRoute = require('./routes/store/creditScore/smartScore.js')
 const storeReportRoutes = require('./routes/store/reports/reports');
 // store routesend
 
@@ -174,8 +175,11 @@ app.use(storeExpenseRoutes)
 app.use(storeSettingsRoutes)
 app.use(storegeneralSettingsRoutes)
 app.use(storeInvoiceTemplateSettingsRoutes)
-app.use(storeCreditScoreRoutes)
 app.use(storeReportRoutes)
+
+//smart score
+app.use(storeCreditScoreRoutes)
+app.use(smartScoreRoute)
 
 // Load admin Routes
 app.use(adminAuthRoutes)

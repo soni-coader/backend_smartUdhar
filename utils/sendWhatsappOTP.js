@@ -14,6 +14,9 @@ const normalizeMobile = (m) => {
 
 module.exports = async function sendWhatsappOTP(mobile, otp) {
   try {
+      return { success: true, data: {
+        
+      }};
     mobile = normalizeMobile(mobile);
 
     const payload = {
