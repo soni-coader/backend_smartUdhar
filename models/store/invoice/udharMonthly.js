@@ -67,4 +67,13 @@ const udharMonthlySchema = new mongoose.Schema(
   }
 );
 
+// Compound index for faster upsert/update/delete
+udharMonthlySchema.index({
+  customer_id: 1,
+  store_id: 1,
+  storeProfile_id: 1,
+  frameId: 1,
+  trxType: 1
+}, { unique: true });
+
 module.exports = mongoose.model("udharMonthlySchema", udharMonthlySchema);

@@ -493,7 +493,7 @@ async function rollbackCustomerCreditData(invoiceId) {
 
 
 
-// save monthly udhar record
+// create invoice ctr ,save monthly udhar record
 async function upsertUdharMonthly({
   customer_id,
   store_id,
@@ -504,90 +504,134 @@ async function upsertUdharMonthly({
   createdAt
 }) {
 
-  const { frameId , startDate } = getAnchoredFrame(moment().tz("Asia/Kolkata"));
+  // 1. Always calculate frame from system date (your design)
+  const { frameId, startDate } = getAnchoredFrame(
+    moment().tz("Asia/Kolkata")
+  );
+
   const prevFrame = getAnchoredFrame(
-  moment(startDate).subtract(1, "day")
- );
+    moment(startDate).subtract(1, "day")
+  );
 
-  const currentRecord = await udharMonthly.findOne({
-  customer_id,
-  store_id,
-  storeProfile_id,
-  frameId: frameId
-  });
-  
+  // 2. Fetch current & previous frame records
+  const [currentRecord, prevRecord] = await Promise.all([
+    udharMonthly.findOne({
+      customer_id,
+      store_id,
+      storeProfile_id,
+      frameId,
+      trxType
+    }),
+    udharMonthly.findOne({
+      customer_id,
+      store_id,
+      storeProfile_id,
+      frameId: prevFrame.frameId,
+      trxType
+    })
+  ]);
 
-  const prevRecord = await udharMonthly.findOne({
-  customer_id,
-  store_id,
-  storeProfile_id,
-  frameId: prevFrame.frameId
-  });
-  let totalUdharAmount = monthlyAmount;
-  let totalPaidAmount = monthlyPaidAmount;
-  // no current record , so we are goint to create first record + prev Record
-  if (!currentRecord) {
-        const prevTotal = prevRecord ? prevRecord.totalUdhar : 0;
-        const prevPaid = prevRecord ? prevRecord.totalPaid : 0;
-        totalUdharAmount = prevTotal + monthlyAmount;
-        totalPaidAmount = prevPaid + monthlyPaidAmount;
+  // 3. Decide base totals
+  let baseTotalUdhar = 0;
+  let baseTotalPaid = 0;
+
+  if (!currentRecord && prevRecord) {
+    baseTotalUdhar = prevRecord.totalUdhar;
+    baseTotalPaid = prevRecord.totalPaid;
   }
 
-
+  // 4. Atomic upsert
   return await udharMonthly.findOneAndUpdate(
     {
       customer_id,
       store_id,
       storeProfile_id,
       frameId,
-      trxType,
+      trxType
     },
-    [
-      {
-        $set: {
-          monthlyUdhar: {
-            $max: [
-              0,
-              { $add: ["$monthlyUdhar", monthlyAmount] }
-            ],
-          },
-          monthlyPaid: {
-            $max: [
-              0,
-              { $add: ["$monthlyPaid", monthlyPaidAmount] }
-            ],
-          },
-          totalUdhar: {
-            $max: [
-              0,
-              { $add: ["$totalUdhar", totalUdharAmount] }
-            ],
-          },
-          totalPaid: {
-            $max: [
-              0,
-              { $add: ["$totalPaid", totalPaidAmount] }
-            ],
-          },
-        },
+    {
+      $inc: {
+        monthlyUdhar: monthlyAmount,
+        monthlyPaid: monthlyPaidAmount,
+        totalUdhar: monthlyAmount,
+        totalPaid: monthlyPaidAmount
       },
-      {
-        $setOnInsert: {
-          customer_id,
-          store_id,
-          storeProfile_id,
-          frameId,
-          trxType,
-        },
-      },
-    ],
+      $setOnInsert: {
+        customer_id,
+        store_id,
+        storeProfile_id,
+        frameId,
+        trxType,
+        monthlyUdhar: Math.max(0, monthlyAmount),
+        monthlyPaid: Math.max(0, monthlyPaidAmount),
+        totalUdhar: Math.max(0, baseTotalUdhar + monthlyAmount),
+        totalPaid: Math.max(0, baseTotalPaid + monthlyPaidAmount)
+      }
+    },
     {
       upsert: true,
       new: true,
-      runValidators: true,
+      runValidators: true
     }
   );
 }
+
+async function updateUdharAdjustment({
+  customer_id,
+  store_id,
+  storeProfile_id,
+  monthlyAmount = 0, // can be +ve or -ve
+  trxType = "debt",
+  invoiceCreatedAt // invoice date (to detect old/current frame)
+}) {
+
+  // 1. Current system frame (ledger frame)
+  const { frameId: currentFrameId } = getAnchoredFrame(
+    moment().tz("Asia/Kolkata")
+  );
+
+  // 2. Invoice frame (to detect old vs current)
+  const { frameId: invoiceFrameId } = getAnchoredFrame(
+    moment(invoiceCreatedAt).tz("Asia/Kolkata")
+  );
+
+  const isCurrentFrame = currentFrameId === invoiceFrameId;
+
+  // 3. Build update object dynamically
+  const inc = {
+    totalUdhar: monthlyAmount // ALWAYS update total
+  };
+
+  // Monthly update only if current frame invoice
+  if (isCurrentFrame) {
+    inc.monthlyUdhar = monthlyAmount;
+  }
+
+  // 4. Update ONLY current frame row
+  const result = await udharMonthly.findOneAndUpdate(
+    {
+      customer_id,
+      store_id,
+      storeProfile_id,
+      frameId: currentFrameId,
+      trxType
+    },
+    {
+      $inc: inc
+    },
+    {
+      new: true,
+      runValidators: true
+    }
+  );
+
+  if (!result) {
+    throw new Error("Current frame record not found. Ledger corrupted.");
+  }
+
+  return result;
+}
+
 
 
 async function reverseUdharOnInvoiceDelete({
@@ -597,57 +641,63 @@ async function reverseUdharOnInvoiceDelete({
   udharAmount = 0,
   paidAmount = 0,
   invoiceDate, // REQUIRED
-  trxType = 'debt',
+  trxType = "debt",
 }) {
-  try {
-    if (!customer_id || !store_id || !storeProfile_id || !invoiceDate || !trxType) {
-      throw new Error("Missing required identifiers for udhar reversal");
-    }
 
-    const { frameId } = getAnchoredFrame(moment(invoiceDate)
-      .tz("Asia/Kolkata"));
+  // 1. Current system frame (ONLY frame we touch)
+  const { frameId: currentFrameId } = getAnchoredFrame(
+    moment().tz("Asia/Kolkata")
+  );
 
-    return await udharMonthly.findOneAndUpdate(
-      {
-        customer_id,
-        store_id,
-        storeProfile_id,
-        frameId,
-        trxType,
-      },
-      [
-        {
-          $set: {
-            totalUdhar: {
-              $max: [
-                0,
-                { $subtract: ["$totalUdhar", Math.abs(udharAmount)] },
-              ],
-            },
-            totalPaid: {
-              $max: [
-                0,
-                { $subtract: ["$totalPaid", Math.abs(paidAmount)] },
-              ],
-            },
-          },
-        },
-      ],
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
-  } catch (error) {
-    console.error("Udhar reversal failed", {
+  // 2. Invoice frame (to check current vs old)
+  const { frameId: invoiceFrameId } = getAnchoredFrame(
+    moment(invoiceDate).tz("Asia/Kolkata")
+  );
+
+  const isCurrentFrameInvoice = currentFrameId === invoiceFrameId;
+
+  // 3. Build $inc dynamically
+  const inc = {
+    // totals ALWAYS change
+    totalUdhar: -udharAmount,
+    totalPaid: -paidAmount,
+
+    // return tracking ALWAYS
+    invoiceReturnAmount: udharAmount,
+    paymentReturnAmount: paidAmount,
+  };
+
+  // monthly fields ONLY if invoice is from current frame
+  if (isCurrentFrameInvoice) {
+    inc.monthlyUdhar = -udharAmount;
+    inc.monthlyPaid = -paidAmount;
+  }
+
+  // 4. Update ONLY current frame record
+  const result = await udharMonthly.findOneAndUpdate(
+    {
       customer_id,
       store_id,
       storeProfile_id,
-      error: error.message,
-    });
-    throw error;
+      frameId: currentFrameId,
+      trxType,
+    },
+    {
+      $inc: inc,
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+
+  if (!result) {
+    throw new Error("Current frame record not found. Ledger state invalid.");
   }
+
+  return result;
 }
+
 
 /**
  * Sync vendorScore to udharMonthly
@@ -1079,6 +1129,7 @@ module.exports = {
 
   getAnchoredFrame,
   upsertUdharMonthly,
+  updateUdharAdjustment,
   reverseUdharOnInvoiceDelete,
   syncVendorScoreUdharMonthly,
 

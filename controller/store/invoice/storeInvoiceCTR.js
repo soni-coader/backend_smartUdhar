@@ -51,7 +51,7 @@ const MilestoneBucketB = require("../../../models/store/invoice/milestoneB");
 const MilestoneBucketA = require("../../../models/store/invoice/milestoneA");
 const udharMonthlySchema = require("../../../models/store/invoice/udharMonthly");
 
-const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets, upsertUdharMonthly, reverseUdharOnInvoiceDelete } = require("../creditScore/smarScoreCTR");
+const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets, upsertUdharMonthly, reverseUdharOnInvoiceDelete, updateUdharAdjustment } = require("../creditScore/smarScoreCTR");
 
 const createInvoice = async (req, res) => {
   const session = await mongoose.startSession();
@@ -730,12 +730,11 @@ const updateInvoice = async (req, res) => {
       );
 
       try {
-        await upsertUdharMonthly(      
+        await updateUdharAdjustment(      
           oldInvoice.customerId,
           oldInvoice.store_id,
           oldInvoice.storeProfile_id,
-          dueBalanceDiff,
-          0,
+          dueBalanceDiff, 
           oldInvoice.paymentMode.toLowerCase(),
           oldInvoice.createdAt,
         );
