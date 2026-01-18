@@ -307,6 +307,7 @@ const createInvoice = async (req, res) => {
           saveTotal,
           savePaid, 
           'debt',
+          newInvoice.createdAt
         );
       } catch (error) {
         console.error("Invoice udhar update failed", error.message);
@@ -736,6 +737,7 @@ const updateInvoice = async (req, res) => {
           dueBalanceDiff,
           0,
           oldInvoice.paymentMode.toLowerCase(),
+          oldInvoice.createdAt,
         );
       } catch (error) {
         console.error("Invoice udhar update failed", error.message);

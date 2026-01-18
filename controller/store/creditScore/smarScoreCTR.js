@@ -498,11 +498,41 @@ async function upsertUdharMonthly({
   customer_id,
   store_id,
   storeProfile_id,
-  udharAmount = 0,
-  paidAmount = 0,
+  monthlyAmount = 0,
+  monthlyPaidAmount = 0,
   trxType = "debt",
+  createdAt
 }) {
-  const { frameId } = getAnchoredFrame(moment().tz("Asia/Kolkata"));
+
+  const { frameId , startDate } = getAnchoredFrame(moment().tz("Asia/Kolkata"));
+  const prevFrame = getAnchoredFrame(
+  moment(startDate).subtract(1, "day")
+ );
+
+  const currentRecord = await udharMonthly.findOne({
+  customer_id,
+  store_id,
+  storeProfile_id,
+  frameId: frameId
+  });
+  
+
+  const prevRecord = await udharMonthly.findOne({
+  customer_id,
+  store_id,
+  storeProfile_id,
+  frameId: prevFrame.frameId
+  });
+  let totalUdharAmount = monthlyAmount;
+  let totalPaidAmount = monthlyPaidAmount;
+  // no current record , so we are goint to create first record + prev Record
+  if (!currentRecord) {
+        const prevTotal = prevRecord ? prevRecord.totalUdhar : 0;
+        const prevPaid = prevRecord ? prevRecord.totalPaid : 0;
+        totalUdharAmount = prevTotal + monthlyAmount;
+        totalPaidAmount = prevPaid + monthlyPaidAmount;
+  }
+
 
   return await udharMonthly.findOneAndUpdate(
     {
@@ -515,16 +545,28 @@ async function upsertUdharMonthly({
     [
       {
         $set: {
+          monthlyUdhar: {
+            $max: [
+              0,
+              { $add: ["$monthlyUdhar", monthlyAmount] }
+            ],
+          },
+          monthlyPaid: {
+            $max: [
+              0,
+              { $add: ["$monthlyPaid", monthlyPaidAmount] }
+            ],
+          },
           totalUdhar: {
             $max: [
               0,
-              { $add: ["$totalUdhar", udharAmount] }
+              { $add: ["$totalUdhar", totalUdharAmount] }
             ],
           },
           totalPaid: {
             $max: [
               0,
-              { $add: ["$totalPaid", paidAmount] }
+              { $add: ["$totalPaid", totalPaidAmount] }
             ],
           },
         },

@@ -2,16 +2,34 @@ const mongoose = require("mongoose");
 const moment = require("moment-timezone");
 
 const udharMonthlySchema = new mongoose.Schema(
-  {     
+  { 
+    monthlyUdhar: {
+      type: Number, 
+      min: 0,
+      default: 0
+    }, 
+    monthlyPaid: {
+      type: Number, 
+      min: 0,
+      default: 0
+    },   
     totalUdhar: {
-      type: Number,
-      required: true,
+      type: Number, 
       min: 0,
       default: 0
     },
     totalPaid: {
-      type: Number,
-      required: true,
+      type: Number, 
+      min: 0,
+      default: 0
+    },
+    invoiceReturnAmount: {
+      type: Number, 
+      min: 0,
+      default: 0
+    },
+    paymentReturnAmount: {
+      type: Number, 
       min: 0,
       default: 0
     },
