@@ -51,6 +51,10 @@ const udharMonthlySchema = new mongoose.Schema(
       type:String,
       default:-1,
     },
+    durationConsistency:{
+      type:String,
+      default:0,
+    },
     store_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "store",

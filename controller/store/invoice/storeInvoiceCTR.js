@@ -298,24 +298,22 @@ const createInvoice = async (req, res) => {
       const savePaid = invoiceData.totalReceived || 0;
       CustomerDetails.totalUdhar += saveTotal;
       CustomerDetails.totalPaid += savePaid;
-
+      console.log(newInvoice);
+      
       try {
-        await upsertUdharMonthly( 
+        await upsertUdharMonthly(
           newInvoice.customerId,
           newInvoice.store_id,
           newInvoice.storeProfile_id,
           saveTotal,
-          savePaid, 
+          savePaid,
           'debt',
-          newInvoice.createdAt
+          newInvoice.createdAt,
+          session
         );
       } catch (error) {
         console.error("Invoice udhar update failed", error.message);
-
-        return res.status(500).json({
-          success: "error",
-          message: "Failed to update udhar monthly data",
-        });
+        throw new Error("Udhar monthly update failed: " + error.message);
       }
 
 
@@ -380,6 +378,13 @@ const createInvoice = async (req, res) => {
     ) {
       CustomerDetails.durationConsistency += 1;
     }
+
+    await upsertDurationConsistency(
+      newInvoice.customerId,
+      newInvoice.store_id,
+      newInvoice.storeProfile_id, 
+      'debt', 
+    );
 
     // for relationshipDuration 
     CustomerDetails.recentCashDebtUpdatedTrxDate = moment()
@@ -730,11 +735,11 @@ const updateInvoice = async (req, res) => {
       );
 
       try {
-        await updateUdharAdjustment(      
+        await updateUdharAdjustment(
           oldInvoice.customerId,
           oldInvoice.store_id,
           oldInvoice.storeProfile_id,
-          dueBalanceDiff, 
+          dueBalanceDiff,
           oldInvoice.paymentMode.toLowerCase(),
           oldInvoice.createdAt,
         );
@@ -983,13 +988,20 @@ const paidMilestones = async (req, res) => {
           customerDetails.totalPaid = (customerDetails.totalPaid || 0) + paidAmount;
 
           try {
-            await upsertUdharMonthly(      
+            await upsertUdharMonthly(
               updatedInvoice.customerId,
               updatedInvoice.store_id,
               updatedInvoice.storeProfile_id,
               0,
               paidAmount,
               updatedInvoice.paymentMode.toLowerCase(),
+            );
+
+            await upsertDurationConsistency(
+            updatedInvoice.customerId,
+            updatedInvoice.store_id,
+            updatedInvoice.storeProfile_id, 
+            'debt', 
             );
           } catch (error) {
             console.error("Invoice udhar update failed", error.message);

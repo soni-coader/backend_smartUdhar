@@ -491,20 +491,13 @@ async function rollbackCustomerCreditData(invoiceId) {
 
 
 
-
-
-// create invoice ctr ,save monthly udhar record
-async function upsertUdharMonthly({
+async function upsertDurationConsistency({
   customer_id,
   store_id,
   storeProfile_id,
-  monthlyAmount = 0,
-  monthlyPaidAmount = 0,
-  trxType = "debt",
-  createdAt
+  trxType = "debt"
 }) {
-
-  // 1. Always calculate frame from system date (your design)
+  // Always calculate frame from system date
   const { frameId, startDate } = getAnchoredFrame(
     moment().tz("Asia/Kolkata")
   );
@@ -513,7 +506,7 @@ async function upsertUdharMonthly({
     moment(startDate).subtract(1, "day")
   );
 
-  // 2. Fetch current & previous frame records
+  // Fetch current & previous frame records in parallel
   const [currentRecord, prevRecord] = await Promise.all([
     udharMonthly.findOne({
       customer_id,
@@ -531,49 +524,115 @@ async function upsertUdharMonthly({
     })
   ]);
 
-  // 3. Decide base totals
-  let baseTotalUdhar = 0;
-  let baseTotalPaid = 0;
-
-  if (!currentRecord && prevRecord) {
-    baseTotalUdhar = prevRecord.totalUdhar;
-    baseTotalPaid = prevRecord.totalPaid;
+  // ✅ Rule 1: Already updated this month → do nothing
+  if (currentRecord && currentRecord.durationConsistency > 0) {
+    return currentRecord;
   }
 
-  // 4. Atomic upsert
-  return await udharMonthly.findOneAndUpdate(
-    {
-      customer_id,
-      store_id,
-      storeProfile_id,
-      frameId,
-      trxType
-    },
-    {
-      $inc: {
-        monthlyUdhar: monthlyAmount,
-        monthlyPaid: monthlyPaidAmount,
-        totalUdhar: monthlyAmount,
-        totalPaid: monthlyPaidAmount
-      },
-      $setOnInsert: {
-        customer_id,
-        store_id,
-        storeProfile_id,
-        frameId,
-        trxType,
-        monthlyUdhar: Math.max(0, monthlyAmount),
-        monthlyPaid: Math.max(0, monthlyPaidAmount),
-        totalUdhar: Math.max(0, baseTotalUdhar + monthlyAmount),
-        totalPaid: Math.max(0, baseTotalPaid + monthlyPaidAmount)
-      }
-    },
-    {
-      upsert: true,
-      new: true,
-      runValidators: true
-    }
+  // ✅ Rule 2: Decide base value from previous month
+  const prevValue =
+    prevRecord && prevRecord.durationConsistency > 0
+      ? prevRecord.durationConsistency
+      : 0;
+
+  const newDurationConsistency = prevValue + 1;
+
+  // ✅ Rule 3: Update existing current-month record
+  if (currentRecord) {
+    currentRecord.durationConsistency = newDurationConsistency;
+    return await currentRecord.save();
+  }
+
+  // ✅ Rule 4: Create new current-month record
+  return await udharMonthly.create({
+    customer_id,
+    store_id,
+    storeProfile_id,
+    frameId,
+    trxType,
+    durationConsistency: newDurationConsistency
+  });
+}
+
+
+// create invoice ctr ,save monthly udhar record
+async function upsertUdharMonthly({
+  customer_id,
+  store_id,
+  storeProfile_id,
+  monthlyAmount = 0,
+  monthlyPaidAmount = 0,
+  trxType = "debt",
+  createdAt
+}) {
+  console.log(
+    customer_id,
+    store_id,
+    storeProfile_id,
+    monthlyAmount,
+    monthlyPaidAmount,
+    trxType
   );
+
+  
+  const { frameId, startDate } = getAnchoredFrame(
+    moment().tz("Asia/Kolkata")
+  );
+
+  const prevFrame = getAnchoredFrame(
+    moment(startDate).subtract(1, "day")
+  );
+
+  // 1️⃣ Check current frame record
+  const currentRecord = await udharMonthly.findOne({
+    customer_id,
+    store_id,
+    storeProfile_id,
+    frameId,
+    trxType
+  });
+
+  // 2️⃣ CASE-A: Current frame EXISTS → increment
+  if (currentRecord) {
+    return await udharMonthly.updateOne(
+      { _id: currentRecord._id },
+      {
+        $inc: {
+          monthlyUdhar: monthlyAmount,
+          totalUdhar: monthlyAmount,
+          monthlyPaid: monthlyPaidAmount,
+          totalPaid: monthlyPaidAmount
+        }
+      }
+    );
+  }
+
+  // 3️⃣ CASE-B: Current frame DOES NOT EXIST
+  const prevRecord = await udharMonthly.findOne({
+    customer_id,
+    store_id,
+    storeProfile_id,
+    frameId: prevFrame.frameId,
+    trxType
+  });
+
+  const prevTotalUdhar = prevRecord?.totalUdhar || 0;
+  const prevTotalPaid = prevRecord?.totalPaid || 0;
+
+  // 4️⃣ Create new frame record
+  return await udharMonthly.create({
+    customer_id,
+    store_id,
+    storeProfile_id,
+    frameId,
+    trxType,
+
+    monthlyUdhar: monthlyAmount,
+    monthlyPaid: monthlyPaidAmount,
+
+    totalUdhar: prevTotalUdhar + monthlyAmount,
+    totalPaid: prevTotalPaid + monthlyPaidAmount
+  });
 }
 
 async function updateUdharAdjustment({
@@ -1128,6 +1187,7 @@ module.exports = {
   rollbackCustomerCreditData,
 
   getAnchoredFrame,
+  upsertDurationConsistency,
   upsertUdharMonthly,
   updateUdharAdjustment,
   reverseUdharOnInvoiceDelete,
