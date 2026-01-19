@@ -51,7 +51,7 @@ const MilestoneBucketB = require("../../../models/store/invoice/milestoneB");
 const MilestoneBucketA = require("../../../models/store/invoice/milestoneA");
 const udharMonthlySchema = require("../../../models/store/invoice/udharMonthly");
 
-const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets, upsertUdharMonthly, reverseUdharOnInvoiceDelete, updateUdharAdjustment } = require("../creditScore/smarScoreCTR");
+const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets, upsertUdharMonthly, reverseUdharOnInvoiceDelete, updateUdharAdjustment, upsertDurationConsistency } = require("../creditScore/smarScoreCTR");
 
 const createInvoice = async (req, res) => {
   const session = await mongoose.startSession();
@@ -608,7 +608,8 @@ const updateInvoice = async (req, res) => {
           newM.counted,
           oldInvoice.customerId,
           oldInvoice.store_id,
-          oldInvoice.storeProfile_id
+          oldInvoice.storeProfile_id,
+          session
         );
 
         continue;
@@ -681,7 +682,8 @@ const updateInvoice = async (req, res) => {
             newM.counted,
             oldInvoice.customerId,
             oldInvoice.store_id,
-            oldInvoice.storeProfile_id
+            oldInvoice.storeProfile_id,
+            session
           );
         }
       }
@@ -718,7 +720,8 @@ const updateInvoice = async (req, res) => {
       await deleteMilestoneFromBuckets(
         invoiceId,
         m._id,
-        m.dueDate
+        m.dueDate,
+        session        
       );
     }
 
@@ -742,6 +745,7 @@ const updateInvoice = async (req, res) => {
           dueBalanceDiff,
           oldInvoice.paymentMode.toLowerCase(),
           oldInvoice.createdAt,
+          session
         );
       } catch (error) {
         console.error("Invoice udhar update failed", error.message);

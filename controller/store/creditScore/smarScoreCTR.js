@@ -59,8 +59,6 @@ const prevFrame = getAnchoredFrame(
 );
 
 
-
-
 // Bucket A carry only upaid milestones
 // Bucket B carry all milestones
 
@@ -491,12 +489,12 @@ async function rollbackCustomerCreditData(invoiceId) {
 
 
 
-async function upsertDurationConsistency({
+async function upsertDurationConsistency(
   customer_id,
   store_id,
   storeProfile_id,
   trxType = "debt"
-}) {
+) {
   // Always calculate frame from system date
   const { frameId, startDate } = getAnchoredFrame(
     moment().tz("Asia/Kolkata")
@@ -556,7 +554,7 @@ async function upsertDurationConsistency({
 
 
 // create invoice ctr ,save monthly udhar record
-async function upsertUdharMonthly({
+async function upsertUdharMonthly(
   customer_id,
   store_id,
   storeProfile_id,
@@ -564,7 +562,7 @@ async function upsertUdharMonthly({
   monthlyPaidAmount = 0,
   trxType = "debt",
   createdAt
-}) {
+) {
   console.log(
     customer_id,
     store_id,
@@ -574,7 +572,7 @@ async function upsertUdharMonthly({
     trxType
   );
 
-  
+
   const { frameId, startDate } = getAnchoredFrame(
     moment().tz("Asia/Kolkata")
   );
@@ -635,14 +633,14 @@ async function upsertUdharMonthly({
   });
 }
 
-async function updateUdharAdjustment({
+async function updateUdharAdjustment(
   customer_id,
   store_id,
   storeProfile_id,
   monthlyAmount = 0, // can be +ve or -ve
   trxType = "debt",
   invoiceCreatedAt // invoice date (to detect old/current frame)
-}) {
+) {
 
   // 1. Current system frame (ledger frame)
   const { frameId: currentFrameId } = getAnchoredFrame(
@@ -693,7 +691,7 @@ async function updateUdharAdjustment({
 
 
 
-async function reverseUdharOnInvoiceDelete({
+async function reverseUdharOnInvoiceDelete(
   customer_id,
   store_id,
   storeProfile_id,
@@ -701,7 +699,7 @@ async function reverseUdharOnInvoiceDelete({
   paidAmount = 0,
   invoiceDate, // REQUIRED
   trxType = "debt",
-}) {
+) {
 
   // 1. Current system frame (ONLY frame we touch)
   const { frameId: currentFrameId } = getAnchoredFrame(
@@ -883,7 +881,7 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
 // for frequency invoice data fetch prevUnpaidInvoiceCNT and gapBetweenInvoice
 async function fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id, prevSnap) {
   const startOfPrevMonth = prevFrame.startDate;
-  const endOfPrevMonth   = prevFrame.endDate;
+  const endOfPrevMonth = prevFrame.endDate;
 
 
   const frequencyData = await InvoiceFrequency.find({
@@ -939,8 +937,8 @@ async function paidVsPendingScore(prevSnap, customer, prevUdhar) {
 
     return { ratio: 0, rawScore: 0, finalScore: previousScore };
   }
-  const totalPaid = customer.totalPaid || 0;
-  const totalUdhar = customer.totalUdhar || 0;
+  const totalPaid = prevUdhar.totalPaid || 0;
+  const totalUdhar = prevUdhar.totalUdhar || 0;
 
   const ratio = totalUdhar === 0 ? 1 : totalPaid / totalUdhar;
 
@@ -987,7 +985,7 @@ async function relationDurationScore(customer, prevSnap, hasPrevActivity) {
 
     return { ratio: 0, rawScore: 0, finalScore: previousScore };
   }
-  const months = Number(customer.durationConsistency || 0);
+  const months = Number(prevUdhar.durationConsistency || 0);
   let basePoints = 0;
 
   if (months >= 36) basePoints = 45 + 6 + ((months - 36) * 0.25);
@@ -1022,9 +1020,9 @@ async function relationDurationScore(customer, prevSnap, hasPrevActivity) {
 // 1 – 2	       	Very Poor	Serious problems		       	       	  1 – 14
 // 0		       	  Fraud / Legal	Dispute, fraud, abuse		          Rating 0 is a hard red flag
 
-async function shopOwnerReviewScore(customer, prevSnap) {
+async function shopOwnerReviewScore(customer, prevSnap, prevUdhar) {
 
-  const rating = Number(customer.vendorScore || 0);
+  const rating = Number(prevUdhar.vendorScore || 0);
   let rawScore = 0;
 
   if (rating >= 9) rawScore = 55 + ((rating - 9) * 5);
@@ -1091,10 +1089,6 @@ async function calculateRawSmartScore(req, res) {
         storeProfile_id,
         frameId: prevFrame.frameId,
         trxType: "debt",
-        $or: [
-          { totalUdhar: { $gt: 0 } },
-          { totalPaid: { $gt: 0 } }
-        ]
       },
       { _id: 1 }
     ).lean(),
@@ -1107,7 +1101,6 @@ async function calculateRawSmartScore(req, res) {
         storeProfile_id,
         frameId: prevFrame.frameId,
         trxType: "cash",
-        totalPaid: { $gt: 0 }
       },
       { _id: 1 }
     ).lean()
@@ -1122,23 +1115,24 @@ async function calculateRawSmartScore(req, res) {
   const ratio = await paidVsPendingScore(
     prevSnap,
     customer,
-    prevUdhar,
+    prevUdhar
   )
 
   const duration = await relationDurationScore(
     customer,
     prevSnap,
-    hasPrevActivity,
+    hasPrevActivity
   );
 
 
   const review =
     customer || customer.vendorScore === -1
       ? SmartScoreSnapShotDefualtValues.reviewScore
-      : prevUdhar.vendorScore === -1 ? prevSnap.reviewScore
+      : prevUdhar.vendorScore === -1 || !prevUdhar ? prevSnap ? prevSnap.reviewScore : SmartScoreSnapShotDefualtValues.reviewScore
         : await shopOwnerReviewScore(
           customer,
-          prevSnap
+          prevSnap,
+          prevUdhar
         );
 
 
