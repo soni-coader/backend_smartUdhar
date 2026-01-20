@@ -49,7 +49,10 @@ function getAnchoredFrame(date, anchorDay = 28) {
 
 //  this will work for global date selection
 // score create date 28 jan 2026 then frame id will be 2026-01-28 
-const nowFrame = getAnchoredFrame(moment().tz("Asia/Kolkata"));
+const baseMoment = moment().tz("Asia/Kolkata");
+
+const nowFrameq = getAnchoredFrame(baseMoment.clone());
+const nowFrame = getAnchoredFrame(baseMoment.clone().add(1, "month"));
 // we want prev frame id and their starting and ending date
 // now frame pass to below function and will return frameId 2025-12-28
 // starting Date : 28-12-2025
@@ -812,12 +815,11 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
     storeProfile_id,
     dueDate: { $gte: startOfPrevMonth, $lte: endOfPrevMonth }
   });
-
+  
   const allMilestones = [...milestonesA, ...milestonesB];
-  const totalMilestones = allMilestones.length || 0;
+  const totalMilestones = allMilestones.length || 0; 
 
-
-
+  
   let totalEarnedPoints = 0;
   const unpaidMilestones = [];
   const today = moment();
@@ -855,7 +857,7 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
   );
 
 
-
+  console.log("Rolling At timelypayment");
   const previousScore = prevSnap
     ? prevSnap.timelyScore
     : SmartScoreSnapShotDefualtValues.timelyScore;
@@ -871,8 +873,8 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
     finalScore = (previousScore * 0.7) + (rawScore * 0.3);
   }
 
-  await MilestoneBucketA.deleteMany({ customer_id, store_id, storeProfile_id });
-  await MilestoneBucketA.insertMany(unpaidMilestones);
+  // await MilestoneBucketA.deleteMany({ customer_id, store_id, storeProfile_id });
+  // await MilestoneBucketA.insertMany(unpaidMilestones);
 
   return { totalEarnedPoints, rawScore, finalScore };
 }
@@ -921,7 +923,7 @@ async function fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id,
     0,
     (earnPoint / (frequencyData.length * 20)) * 120
   );
-
+  console.log("Rolling At frequency");
   const finalScore = (previousScore * 0.7) + (rawScore * 0.3);
 
   return { earnPoint, rawScore, finalScore };
@@ -931,9 +933,9 @@ async function fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id,
 async function paidVsPendingScore(prevSnap, customer, prevUdhar) {
 
   if (!prevUdhar) { // no data in that frame
-    const previousScore = prevSnap // check prev snap
-      ? prevSnap.paidVsPendingScore
-      : SmartScoreSnapShotDefualtValues.paidVsPendingScore;
+    const previousScore = prevSnap
+    ? prevSnap.ratioScore
+    : SmartScoreSnapShotDefualtValues.ratioScore;
 
     return { ratio: 0, rawScore: 0, finalScore: previousScore };
   }
@@ -948,9 +950,10 @@ async function paidVsPendingScore(prevSnap, customer, prevUdhar) {
   else if (ratio >= 0.5) rawScore = 40 + ((ratio - 0.5) / 0.3) * 29;
   else rawScore = (ratio / 0.5) * 39;
 
+  console.log("Rolling At paidvspending");
   const previousScore = prevSnap
-    ? prevSnap.paidVsPendingScore
-    : SmartScoreSnapShotDefualtValues.paidVsPendingScore;
+    ? prevSnap.ratioScore
+    : SmartScoreSnapShotDefualtValues.ratioScore;
 
   // 🔑 FIX: allow rawScore on first or zero-udhar case
   const finalScore = (previousScore * 0.7) + (rawScore * 0.3);
@@ -977,7 +980,7 @@ async function paidVsPendingScore(prevSnap, customer, prevUdhar) {
 // relation duration calculation from customer table
 
 
-async function relationDurationScore(customer, prevSnap, hasPrevActivity) {
+async function relationDurationScore(customer, prevSnap, hasPrevActivity,prevUdhar) {
   if (!hasPrevActivity) { // no data in that frame
     const previousScore = prevSnap // check prev snap
       ? prevSnap.durationScore
@@ -996,7 +999,7 @@ async function relationDurationScore(customer, prevSnap, hasPrevActivity) {
   else if (months >= 1) basePoints = 10;
 
   const rawScore = Math.min(basePoints, 60);
-
+  console.log("Rolling At relationship Duration");
   const previousScore = prevSnap
     ? prevSnap.durationScore
     : SmartScoreSnapShotDefualtValues.durationScore;
@@ -1036,6 +1039,8 @@ async function shopOwnerReviewScore(customer, prevSnap, prevUdhar) {
     ? prevSnap.reviewScore
     : SmartScoreSnapShotDefualtValues.reviewScore;
 
+  console.log("Rolling At shopowner");
+    
   const finalScore = prevSnap
     ? (previousScore * 0.7) + (rawScore * 0.3)
     : rawScore;
@@ -1121,14 +1126,15 @@ async function calculateRawSmartScore(req, res) {
   const duration = await relationDurationScore(
     customer,
     prevSnap,
-    hasPrevActivity
+    hasPrevActivity,
+    prevUdhar
   );
 
 
   const review =
     customer || customer.vendorScore === -1
-      ? SmartScoreSnapShotDefualtValues.reviewScore
-      : prevUdhar.vendorScore === -1 || !prevUdhar ? prevSnap ? prevSnap.reviewScore : SmartScoreSnapShotDefualtValues.reviewScore
+      ? {finalScore:SmartScoreSnapShotDefualtValues.reviewScore}
+      : prevUdhar.vendorScore === -1 || !prevUdhar ? prevSnap ? {finalScore:prevSnap.reviewScore} : {finalScore:SmartScoreSnapShotDefualtValues.reviewScore}
         : await shopOwnerReviewScore(
           customer,
           prevSnap,
@@ -1146,6 +1152,8 @@ async function calculateRawSmartScore(req, res) {
   const SmartScore = 300 + Math.min(rawSmartScore, 600);
 
   return res.status(200).json({
+    nowFrame,
+    prevFrame,
     SmartScore,
     timely,
     frequency,

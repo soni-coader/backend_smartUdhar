@@ -1271,15 +1271,22 @@ const deleteInvoice = async (req, res) => {
         customer.totalPaid - Math.max(0, deduction)
       );
 
+      const paymentMode = (invoice.paymentMode || "").toLowerCase();
+
+      const amountReturn =
+        paymentMode === "debt"
+        ? Number(deduction || 0)
+        : Number(invoice.total || 0);
+
       try {
         await reverseUdharOnInvoiceDelete(
           invoice.customerId,
           invoice.store_id,
           invoice.storeProfile_id,
           (invoice.total || 0),
-          deduction,
+          amountReturn,
           invoice.createdAt,
-          invoice.paymentMode.toLowerCase(),
+          paymentMode,
         );
       } catch (error) {
         console.error("Invoice udhar update failed", error.message);

@@ -5,6 +5,6 @@ const common = require("../../../helper/common");
 const {calculateRawSmartScore} = require("../../../controller/store/creditScore/smarScoreCTR");
 
 
-router.get("/smart-score/:customer_id/:store_id/:storeProfile_id" ,asyncHandler(calculateRawSmartScore));
+router.get("/smart-score/:store_id/:storeProfile_id/:customer_id" ,asyncHandler(calculateRawSmartScore));
 
 module.exports = router;
