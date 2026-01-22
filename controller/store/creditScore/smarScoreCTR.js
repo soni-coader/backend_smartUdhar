@@ -873,8 +873,8 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
     finalScore = (previousScore * 0.7) + (rawScore * 0.3);
   }
 
-  // await MilestoneBucketA.deleteMany({ customer_id, store_id, storeProfile_id });
-  // await MilestoneBucketA.insertMany(unpaidMilestones);
+  await MilestoneBucketA.deleteMany({ customer_id, store_id, storeProfile_id });
+  await MilestoneBucketA.insertMany(unpaidMilestones);
 
   return { totalEarnedPoints, rawScore, finalScore };
 }
