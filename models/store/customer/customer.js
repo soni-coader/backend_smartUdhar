@@ -22,10 +22,10 @@ const customerSchema = new mongoose.Schema({
   image: { type: String, default: "" },
   prevUnpaid : { type: Number, default: 0 },// number unpaid invoices ex 2 inovoices are unpaid
   prevInvoiceDate: { type: Date, default: null },
-  totalUdhar: { type: Number, default: 0 }, // overall udhar amount till last transaction
-  totalPaid: { type: Number, default: 0 }, // overall paid amount till last transaction
+  totalUdhar: { type: Number, default: 0 }, // overall udhar amount till last transaction for debt only
+  totalPaid: { type: Number, default: 0 }, // overall paid amount till last transaction for debt only
   recentUpdatedTrxDate: { type: Date, default: null }, // used for relationship duration
-  durationConsistency: { type: Number, default: 0 },
+ 
   vendorScore: { type: Number, default: -1 },
   store_id: {
     type: mongoose.Schema.Types.ObjectId,

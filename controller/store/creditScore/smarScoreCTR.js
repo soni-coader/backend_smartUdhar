@@ -365,8 +365,7 @@ async function updateCustomerCreditData(customerId, data = {}) {
   if (data.recentUpdatedTrxDate !== undefined)
     updateFields.recentUpdatedTrxDate = data.recentUpdatedTrxDate;
 
-  if (data.durationConsistency !== undefined)
-    updateFields.durationConsistency = data.durationConsistency;
+
 
   if (data.vendorScore !== undefined)
     updateFields.vendorScore = data.vendorScore;
