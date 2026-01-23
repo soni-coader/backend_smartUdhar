@@ -334,16 +334,7 @@ const createInvoice = async (req, res) => {
       .startOf("day")
       .toDate();
 
-    // check current month is different than month comming from CustomerDetails.recentCashDebtUpdatedTrxDate
-    const recentCashDebtUpdatedTrxDate = moment(CustomerDetails.recentCashDebtUpdatedTrxDate);
-    const currentMoment = moment().tz("Asia/Kolkata");
-    if (
-      !CustomerDetails.recentCashDebtUpdatedTrxDate ||
-      recentCashDebtUpdatedTrxDate.month() !== currentMoment.month() ||
-      recentCashDebtUpdatedTrxDate.year() !== currentMoment.year()
-    ) {
-      CustomerDetails.durationConsistency += 1;
-    }
+   
 
     await upsertDurationConsistency(
       newInvoice.customerId,
@@ -352,11 +343,7 @@ const createInvoice = async (req, res) => {
       'debt', 
     );
 
-    // for relationshipDuration 
-    CustomerDetails.recentCashDebtUpdatedTrxDate = moment()
-      .tz("Asia/Kolkata")
-      .startOf("day")
-      .toDate();
+  
 
     // ✅ Update Customer's credit score
     // CustomerDetails.creditScore = totalCreditScore;
@@ -880,25 +867,7 @@ const paidMilestones = async (req, res) => {
 
 
     // ---------------- FETCH CUSTOMER ----------------
-    const customerDetails = await Customer.findById(updatedInvoice.customerId);
-
-    // ---------------- UPDATE CONSISTENCY ----------------
-    if (customerDetails) {
-      // update in each case for relation ship duration
-      const recentCashDebtUpdatedTrxDate = moment(customerDetails.recentCashDebtUpdatedTrxDate);
-      const currentMoment = moment().tz("Asia/Kolkata");
-
-      if (
-        !customerDetails.recentCashDebtUpdatedTrxDate ||
-        recentCashDebtUpdatedTrxDate.month() !== currentMoment.month() ||
-        recentCashDebtUpdatedTrxDate.year() !== currentMoment.year()
-      ) {
-        customerDetails.durationConsistency += 1;
-      }
-
-      // for paid vs pending ratio
-      customerDetails.recentCashDebtUpdatedTrxDate = currentMoment.format("YYYY-MM-DD");
-    }
+    const customerDetails = await Customer.findById(updatedInvoice.customerId);    
 
     // ---------------- UPDATE INVOICE ----------------
     updatedInvoice.milestones = milestones;

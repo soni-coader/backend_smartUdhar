@@ -25,7 +25,6 @@ const customerSchema = new mongoose.Schema({
   totalUdhar: { type: Number, default: 0 }, // overall udhar amount till last transaction
   totalPaid: { type: Number, default: 0 }, // overall paid amount till last transaction
   recentUpdatedTrxDate: { type: Date, default: null }, // used for relationship duration
-  recentCashDebtUpdatedTrxDate: { type: Date, default: null }, // use for paid vs pending ratio.
   durationConsistency: { type: Number, default: 0 },
   vendorScore: { type: Number, default: -1 },
   store_id: {
