@@ -235,40 +235,6 @@ const createInvoice = async (req, res) => {
     }
 
 
-    // ✅ 4. Generate Credit Score if paymentMode is cash
-    let currentDate = moment().tz("Asia/Kolkata").toDate();
-    let amount = invoiceData.totalReceived || 0;
-    let note = "partial";
-    if (newInvoice.paymentMode === "cash") {
-      amount = invoiceData.total || 0;
-      note = "cash";
-    }
-    let currentPayment = calculateGroup01(currentDate, currentDate);
-    let PurchasHistory = await PaymentHistoryGroup02(newInvoice.customerId);
-    let PaymentReminder = PaymentReminderGroup03();
-    let VendorAdjustment = VenderAjustmentGroup04();
-
-    let totalCreditScore =
-      currentPayment + PurchasHistory + PaymentReminder + VendorAdjustment;
-
-    await savePaymentHistory(
-      newInvoice._id,
-      invoiceData.customerId,
-      currentDate,
-      currentDate,
-      1,
-      currentPayment,
-      PurchasHistory,
-      PaymentReminder,
-      VendorAdjustment,
-      totalCreditScore,
-      amount,
-      note,
-      invoiceData.store_id,
-      invoiceData.storeProfile_id,
-      session
-    );
-
     // for smart score update
     if (newInvoice.paymentMode.toLowerCase() === "debt") {
       //gapBetweenInvoice is calculated based on prevInvoiceDate and current date
@@ -393,7 +359,7 @@ const createInvoice = async (req, res) => {
       .toDate();
 
     // ✅ Update Customer's credit score
-    CustomerDetails.creditScore = totalCreditScore;
+    // CustomerDetails.creditScore = totalCreditScore;
 
     await CustomerDetails.save({ session });
 

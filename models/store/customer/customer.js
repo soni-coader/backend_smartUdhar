@@ -22,8 +22,8 @@ const customerSchema = new mongoose.Schema({
   image: { type: String, default: "" },
   prevUnpaid : { type: Number, default: 0 },// number unpaid invoices ex 2 inovoices are unpaid
   prevInvoiceDate: { type: Date, default: null },
-  totalUdhar: { type: Number, default: 0 },
-  totalPaid: { type: Number, default: 0 },
+  totalUdhar: { type: Number, default: 0 }, // overall udhar amount till last transaction
+  totalPaid: { type: Number, default: 0 }, // overall paid amount till last transaction
   recentUpdatedTrxDate: { type: Date, default: null }, // used for relationship duration
   recentCashDebtUpdatedTrxDate: { type: Date, default: null }, // use for paid vs pending ratio.
   durationConsistency: { type: Number, default: 0 },
