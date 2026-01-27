@@ -821,7 +821,12 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
   
   let totalEarnedPoints = 0;
   const unpaidMilestones = [];
-  const today = moment();
+  // ✅ Freeze "today" to score generation date (28th) for deterministic frame scoring
+  // prevFrame endDate is 27th (end of day) → +1 day = 28th
+  const scoreGenerationDate = moment(endOfPrevMonth)
+    .tz("Asia/Kolkata")
+    .add(1, "day")
+    .startOf("day");
 
   for (const m of allMilestones) {
     const dueDate = moment(m.dueDate);
@@ -843,8 +848,8 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
     } else {
       unpaidMilestones.push(m);
       // milestone is unpaid and deuDate has been gone
-      if (!submittedDate && today.isAfter(dueDate)) {
-        const overdue = today.diff(dueDate, "days");
+      if (!submittedDate && scoreGenerationDate.isAfter(dueDate)) {
+        const overdue = scoreGenerationDate.diff(dueDate, "days");
         totalEarnedPoints += overdue <= 7 ? -1 : -3;
       }
     }

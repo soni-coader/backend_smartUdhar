@@ -50,6 +50,7 @@ const ProductHistory = require("../../../models/store/product/ProductHistory");
 const MilestoneBucketB = require("../../../models/store/invoice/milestoneB");
 const MilestoneBucketA = require("../../../models/store/invoice/milestoneA");
 const udharMonthlySchema = require("../../../models/store/invoice/udharMonthly");
+const DeletedInvoice = require("../../../models/store/invoice/deletedInvoice");
 
 const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets, upsertUdharMonthly, reverseUdharOnInvoiceDelete, updateUdharAdjustment, upsertDurationConsistency } = require("../creditScore/smarScoreCTR");
 
@@ -299,7 +300,8 @@ const createInvoice = async (req, res) => {
       for (const m of milestones) {
         const status = (m.status || "").toLowerCase();
         const dueDateMoment = moment(m.dueDate, "YYYY-MM-DD");
-
+        console.log("dueDateMoment",dueDateMoment);
+        console.log("todayMoment",todayMoment);
         // Business rule: past-date milestones cannot created as unpaid and paid
         if (dueDateMoment.isBefore(todayMoment)) {
           throw new Error("Past due milestone cannot be created");
@@ -1275,6 +1277,16 @@ const deleteInvoice = async (req, res) => {
       storeProfile.total_collection = Math.max(0, storeProfile.total_collection - totalAmount);
       await storeProfile.save({ session });
     }
+
+    // 💾 Save invoice to deleted invoices collection before deleting
+    const invoiceData = invoice.toObject();
+    await DeletedInvoice.create([{
+      ...invoiceData,
+      originalInvoiceId: invoice._id,
+      originalCreatedAt: invoice.createdAt,
+      originalUpdatedAt: invoice.updatedAt,
+      deletedAt: moment().tz("Asia/Kolkata").toDate(),
+    }], { session });
 
     // ❌ Delete invoice
     await Invoice.findByIdAndDelete(id).session(session);
