@@ -438,10 +438,7 @@ async function shiftUnpaidMilestonesFromBtoA(customer_id, store_id, storeProfile
 }
 
 // -------------- frequency operations delete ----------------
-
-async function deleteFrequencyInvoiceData(invoiceId) {
-  return await InvoiceFrequency.deleteOne({ invoice_id: invoiceId });
-}
+// (deleteFrequencyInvoiceData already defined above)
 
 // customer table operations rollback
 // when invoice is rolled back, update customer credit data accordingly
@@ -1061,11 +1058,12 @@ async function shopOwnerReviewScore(customer, prevSnap, prevUdhar) {
 // + reviewScore
 // + durationScore
 
-async function calculateRawSmartScore(req, res) {
-  const { customer_id, store_id, storeProfile_id } = req.params;
+// Calculate smart score for a single customer (used by cron job)
+async function calculateSmartScoreForCustomer(customer_id, store_id, storeProfile_id) {
   const prevSnap = await SmartScoreSnapShot
-    .findOne({ customer_id, store_id, storeProfile_id })
+    .findOne({ customerId: customer_id, store_id, storeProfile_id })
     .sort({ createdAt: -1 });
+
   const customer = await Customer.findOne({
     _id: customer_id,
     store_id,
@@ -1073,24 +1071,13 @@ async function calculateRawSmartScore(req, res) {
   });
 
   if (!customer) {
-    throw new Error("Customer not found");
+    return null;
   }
-
 
   const timely = await TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap);
   const frequency = await fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id, prevSnap);
 
-
-  // I need to add date into moment based on time prev time frame
-
-
-  /* ------------------------------------------------------------------
-     Fetch ALL required monthly records in parallel (optimized)
-  ------------------------------------------------------------------- */
-
   const [prevUdhar, prevPaid] = await Promise.all([
-
-    // Previous month debt activity
     udharMonthly.findOne(
       {
         customer_id,
@@ -1101,8 +1088,6 @@ async function calculateRawSmartScore(req, res) {
       },
       { _id: 1 }
     ).lean(),
-
-    // Previous month cash activity
     udharMonthly.findOne(
       {
         customer_id,
@@ -1115,17 +1100,9 @@ async function calculateRawSmartScore(req, res) {
     ).lean()
   ]);
 
-
-
   const hasPrevActivity = Boolean(prevUdhar || prevPaid);
 
-
-
-  const ratio = await paidVsPendingScore(
-    prevSnap,
-    customer,
-    prevUdhar
-  )
+  const ratio = await paidVsPendingScore(prevSnap, customer, prevUdhar);
 
   const duration = await relationDurationScore(
     customer,
@@ -1134,17 +1111,14 @@ async function calculateRawSmartScore(req, res) {
     prevUdhar
   );
 
-
   const review =
     customer || customer.vendorScore === -1
-      ? {finalScore:SmartScoreSnapShotDefualtValues.reviewScore}
-      : prevUdhar.vendorScore === -1 || !prevUdhar ? prevSnap ? {finalScore:prevSnap.reviewScore} : {finalScore:SmartScoreSnapShotDefualtValues.reviewScore}
-        : await shopOwnerReviewScore(
-          customer,
-          prevSnap,
-          prevUdhar
-        );
-
+      ? { finalScore: SmartScoreSnapShotDefualtValues.reviewScore }
+      : prevUdhar.vendorScore === -1 || !prevUdhar
+        ? prevSnap
+          ? { finalScore: prevSnap.reviewScore }
+          : { finalScore: SmartScoreSnapShotDefualtValues.reviewScore }
+        : await shopOwnerReviewScore(customer, prevSnap, prevUdhar);
 
   const rawSmartScore =
     timely.finalScore +
@@ -1155,16 +1129,95 @@ async function calculateRawSmartScore(req, res) {
 
   const SmartScore = 300 + Math.min(rawSmartScore, 600);
 
-  return res.status(200).json({
-    nowFrame,
-    prevFrame,
+  // Save SmartScoreSnapShot (one entry per month per customer)
+  await SmartScoreSnapShot.findOneAndUpdate(
+    {
+      customerId: customer_id,
+      store_id,
+      storeProfile_id,
+      month: prevFrame.startDate,
+    },
+    {
+      $set: {
+        timelyScore: timely.finalScore,
+        frequencyScore: frequency.finalScore,
+        ratioScore: ratio.finalScore,
+        durationScore: duration.finalScore,
+        reviewScore: review.finalScore,
+        totalSmartScore: SmartScore,
+      },
+    },
+    { upsert: true, new: true }
+  );
+
+  return {
+    customer_id,
     SmartScore,
-    timely,
-    frequency,
-    ratio,
-    duration,
-    review
-  });
+    timely: timely.finalScore,
+    frequency: frequency.finalScore,
+    ratio: ratio.finalScore,
+    duration: duration.finalScore,
+    review: review.finalScore,
+  };
+}
+
+// Calculate smart score for ALL customers (called by cron job on 28th)
+// Uses cursor-based streaming for memory efficiency with large datasets
+async function calculateAllCustomersSmartScore() {
+  console.log("📊 Starting Smart Score calculation for all customers...");
+  
+  let successCount = 0;
+  let errorCount = 0;
+  let totalCount = 0;
+  
+  // Cursor-based streaming - processes one customer at a time (memory efficient)
+  const cursor = Customer.find({}, { _id: 1, store_id: 1, storeProfile_id: 1 }).cursor();
+  
+  for await (const customer of cursor) {
+    totalCount++;
+    try {
+      const result = await calculateSmartScoreForCustomer(
+        customer._id,
+        customer.store_id,
+        customer.storeProfile_id
+      );
+      if (result) {
+        successCount++;
+      }
+      
+      // Log progress every 100 customers
+      if (totalCount % 100 === 0) {
+        console.log(`📈 Progress: ${totalCount} customers processed...`);
+      }
+    } catch (err) {
+      errorCount++;
+      console.error(`❌ Error calculating score for customer ${customer._id}:`, err.message);
+    }
+  }
+  
+  console.log(`✅ Smart Score calculation completed. Success: ${successCount}, Errors: ${errorCount}, Total: ${totalCount}`);
+  return { successCount, errorCount, totalCustomers: totalCount };
+}
+
+// API endpoint (optional - for manual trigger or single customer)
+async function calculateRawSmartScore(req, res) {
+  try {
+    const { customer_id, store_id, storeProfile_id } = req.params;
+    
+    const result = await calculateSmartScoreForCustomer(customer_id, store_id, storeProfile_id);
+    
+    if (!result) {
+      return res.status(404).json({ error: "Customer not found" });
+    }
+    
+    return res.status(200).json({
+      nowFrame,
+      prevFrame,
+      ...result
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 }
 
 
@@ -1206,6 +1259,8 @@ module.exports = {
   relationDurationScore,
   shopOwnerReviewScore,
 
+  calculateSmartScoreForCustomer,
+  calculateAllCustomersSmartScore,
   calculateRawSmartScore,
   // prevFrame will give date range and frame id
   prevFrame

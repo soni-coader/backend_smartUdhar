@@ -12,5 +12,12 @@ const smartScoreSnapShotSchema = new Schema({
     store_id: { type: Schema.Types.ObjectId, ref: 'Store', required: true },
     storeProfile_id: { type: Schema.Types.ObjectId, ref: 'StoreProfile', required: true },
 }, { timestamps: true });
+
+// Unique index: one entry per customer per month per store
+smartScoreSnapShotSchema.index(
+    { customerId: 1, store_id: 1, storeProfile_id: 1, month: 1 },
+    { unique: true }
+);
+
 const SmartScoreSnapShot = mongoose.model('SmartScoreSnapShot', smartScoreSnapShotSchema);
 module.exports = SmartScoreSnapShot;
