@@ -45,4 +45,8 @@ const frequencySchema = new mongoose.Schema(
   }
 );
 
+// ⚡ Query indexes used by smart score calculation
+// Filters by customer/store/profile + createdAt range
+frequencySchema.index({ customer_id: 1, store_id: 1, storeProfile_id: 1, createdAt: 1 });
+
 module.exports = mongoose.model("InvoiceFrequency", frequencySchema);

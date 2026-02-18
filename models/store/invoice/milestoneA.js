@@ -69,5 +69,7 @@ const milestoneSchema = new mongoose.Schema(
 milestoneSchema.index({ invoiceId: 1, milestoneId: 1 }, { unique: true });
 milestoneSchema.index({ invoiceStatusType: 1 });
 milestoneSchema.index({ dueDate: 1 });
+// Used by smart score queries (fetch by customer/store/profile)
+milestoneSchema.index({ customer_id: 1, store_id: 1, storeProfile_id: 1, dueDate: 1 });
 
 module.exports = mongoose.model("MilestoneBucketA", milestoneSchema);

@@ -804,13 +804,23 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
   const endOfPrevMonth = prevFrame.endDate;
 
 
-  const milestonesA = await MilestoneBucketA.find({ customer_id, store_id, storeProfile_id });
-  const milestonesB = await MilestoneBucketB.find({
+  // Pull only fields needed for timely calculation to reduce memory pressure
+  const projection = { invoiceStatusType: 1, dueDate: 1, submittedDate: 1 };
+
+  const milestonesA = await MilestoneBucketA.find(
+    { customer_id, store_id, storeProfile_id },
+    projection
+  ).lean();
+
+  const milestonesB = await MilestoneBucketB.find(
+    {
     customer_id,
     store_id,
     storeProfile_id,
     dueDate: { $gte: startOfPrevMonth, $lte: endOfPrevMonth }
-  });
+    },
+    projection
+  ).lean();
   
   const allMilestones = [...milestonesA, ...milestonesB];
   const totalMilestones = allMilestones.length || 0; 
@@ -887,10 +897,16 @@ async function fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id,
   const endOfPrevMonth = prevFrame.endDate;
 
 
-  const frequencyData = await InvoiceFrequency.find({
-    customer_id, store_id, storeProfile_id,
-    createdAt: { $gte: startOfPrevMonth, $lte: endOfPrevMonth }
-  });
+  // Pull only the fields used by frequency scoring
+  const frequencyData = await InvoiceFrequency.find(
+    {
+      customer_id,
+      store_id,
+      storeProfile_id,
+      createdAt: { $gte: startOfPrevMonth, $lte: endOfPrevMonth },
+    },
+    { prevUnpaidInvoiceCNT: 1, gapBetweenInvoice: 1 }
+  ).lean();
 
   const previousScore = prevSnap
     ? prevSnap.frequencyScore
