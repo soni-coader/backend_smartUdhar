@@ -6,6 +6,7 @@ services:
     container_name: node-app
     ports:
       - "5002:5002"
+    restart: unless-stopped
 
   node-exporter:
     image: prom/node-exporter:latest
@@ -19,12 +20,16 @@ services:
     container_name: prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
     ports:
       - "9090:9090"
     depends_on:
       - node-app
+    restart: unless-stopped
 
   grafana:
     image: grafana/grafana-oss:latest
@@ -32,8 +37,14 @@ services:
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
     ports:
       - "3001:3000"
     depends_on:
       - prometheus
     restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:
