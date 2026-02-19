@@ -169,55 +169,77 @@ const getProductHistory = async (req, res) => {
 
 // 🗑️ Delete Product (with invoice check)
 const deleteProduct = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
     const { id } = req.params;
     const _id = id;
 
     if (!mongoose.Types.ObjectId.isValid(_id)) {
+      await session.abortTransaction();
+      session.endSession();
       return res.status(400).json({
         success: false,
         message: "Invalid product ID",
       });
     }
 
-    // 🔍 Check if any invoice contains this product
-    const invoiceWithProduct = await Invoice.findOne({
-      "products.productId": _id,
-    });
-
-    if (invoiceWithProduct) {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot delete this product. It is linked to one or more invoices (e.g., Invoice ID: ${invoiceWithProduct.invoiceId}). Please remove or replace it from those invoices first.`,
-
-        invoiceId: invoiceWithProduct.invoiceId,
-      });
-    }
-
-    // 🚮 Proceed to delete the product
-    const deleted = await Product.findByIdAndDelete(_id);
-
-    if (!deleted) {
+    // 🔍 Check if product exists
+    const product = await Product.findById(_id).session(session);
+    if (!product) {
+      await session.abortTransaction();
+      session.endSession();
       return res.status(404).json({
         success: false,
         message: "Product not found",
       });
     }
 
-    res.status(200).json({
+    // 🔍 Check if any invoice contains this product
+    const invoiceWithProduct = await Invoice.findOne({
+      "products.productId": _id,
+    }).session(session);
+
+    if (invoiceWithProduct) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({
+        success: false,
+        message: `Cannot delete this product. It is linked to Invoice ID: ${invoiceWithProduct.invoiceId}.`,
+        invoiceId: invoiceWithProduct.invoiceId,
+      });
+    }
+
+    // 🗑 Delete Product History
+    await ProductHistory.deleteMany({ product_id: _id }).session(session);
+
+    // 🚮 Delete Product
+    await Product.findByIdAndDelete(_id).session(session);
+
+    // ✅ Commit transaction
+    await session.commitTransaction();
+    session.endSession();
+
+    return res.status(200).json({
       success: true,
       message: "Product deleted successfully",
-      product: deleted,
     });
+
   } catch (error) {
-    console.error("Error deleting product:", error);
-    res.status(500).json({
+    await session.abortTransaction();
+    session.endSession();
+
+    console.error("Transaction Error:", error);
+
+    return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error,
+      error: error.message,
     });
   }
 };
+
 // Find Product by ID
 const findProductById = async (req, res) => {
   try {
