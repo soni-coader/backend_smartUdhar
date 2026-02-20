@@ -70,6 +70,21 @@ const createProduct = async (req, res) => {
     });
 
     const savedProduct = await newProduct.save();
+
+     // Save history
+    await ProductHistory.create({
+      product_id: savedProduct._id,
+      changes: {
+        before: null,
+        after: savedProduct.toObject(),
+      },
+      action: "create",
+      store_id: req.body?.store_id,
+      storeProfile_id: req.body?.storeProfile_id,
+      billing_date: req.body?.billing_date,
+      received_date: req.body?.received_date,
+      vendor_name: req.body?.vendor_name,
+    });
     res.status(201).json({
       success: true,
       message: "Product created",
@@ -115,8 +130,12 @@ const updateProduct = async (req, res) => {
         before: existingProduct.toObject(),
         after: req.body,
       },
+      action: "update",
       store_id: req.body?.store_id,
       storeProfile_id: req.body?.storeProfile_id,
+      billing_date: req.body?.billing_date,
+      received_date: req.body?.received_date,
+      vendor_name: req.body?.vendor_name,
     });
 
     // Now update the product

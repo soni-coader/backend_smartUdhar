@@ -29,6 +29,20 @@ const productHistorySchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  // billing date , received date , vendor name
+  billing_date: {
+    type: Date,
+    default: () => moment().tz("Asia/Kolkata").toDate(),
+  },
+  received_date: {
+    type: Date,
+    default: () => moment().tz("Asia/Kolkata").toDate(),
+  },
+  vendor_name: {
+    type: String,
+    trim: true,
+    default: "",
+  },  
   created_at: {
     type: Date,
     default: () => moment().tz("Asia/Kolkata").toDate(),
