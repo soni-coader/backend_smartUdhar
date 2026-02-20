@@ -1166,6 +1166,12 @@ async function calculateSmartScoreForCustomer(customer_id, store_id, storeProfil
     { upsert: true, new: true }
   );
 
+  // Update customer's creditScore with latest smart score
+  await Customer.updateOne(
+    { _id: customer_id, store_id, storeProfile_id },
+    { $set: { creditScore: SmartScore } }
+  );
+
   return {
     customer_id,
     SmartScore,

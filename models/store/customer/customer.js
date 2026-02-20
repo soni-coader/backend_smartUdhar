@@ -18,7 +18,7 @@ const customerSchema = new mongoose.Schema({
   panNumber: { type: String, default: null },
   companyName: { type: String, default: null },
   gstNumber: { type: String, default: null },
-  creditScore: { type: Number, default: 100 },
+  creditScore: { type: Number, default: -1 },
   image: { type: String, default: "" },
   prevUnpaid : { type: Number, default: 0 },// number unpaid invoices ex 2 inovoices are unpaid
   prevInvoiceDate: { type: Date, default: null },

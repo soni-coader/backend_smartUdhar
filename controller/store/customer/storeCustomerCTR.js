@@ -274,7 +274,7 @@ const uploadExcelData = async (req, res) => {
       : req.excelData;
     // console.log(inserted);
 
-    if (inserted.length >= 50) {
+    if (inserted.length >= 51) {
       return res
         .status(500)
         .json({ error: "Customer count should be equal or below 50" });
