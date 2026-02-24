@@ -6,6 +6,7 @@ const Customer = require("../../../models/store/customer/customer");
 const Invoice = require("../../../models/store/invoice/invoice");
 const SmartScoreSnapShot = require("../../../models/store/creditScore/smartScoreSnapShot");
 const udharMonthly = require("../../../models/store/invoice/udharMonthly");
+const ShopScoreSnapShot = require("../../../models/store/creditScore/shopScoreSnapShot");
 // import frequency table
 
 // creating global object for smart score calculation
@@ -804,8 +805,18 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
   const endOfPrevMonth = prevFrame.endDate;
 
 
-  // Pull only fields needed for timely calculation to reduce memory pressure
-  const projection = { invoiceStatusType: 1, dueDate: 1, submittedDate: 1 };
+  // Pull fields needed for timely calculation + all required for re-insert into BucketA
+  const projection = {
+    invoiceStatusType: 1,
+    dueDate: 1,
+    submittedDate: 1,
+    invoiceId: 1,
+    milestoneId: 1,
+    amount: 1,
+    customer_id: 1,
+    store_id: 1,
+    storeProfile_id: 1,
+  };
 
   const milestonesA = await MilestoneBucketA.find(
     { customer_id, store_id, storeProfile_id },
@@ -853,7 +864,13 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
         totalEarnedPoints += delay <= 7 ? 1 : -3;
       }
     } else {
-      unpaidMilestones.push(m);
+      const { _id, ...rest } = m;
+      unpaidMilestones.push({
+        ...rest,
+        customer_id,
+        store_id,
+        storeProfile_id,
+      });
       // milestone is unpaid and deuDate has been gone
       if (!submittedDate && scoreGenerationDate.isAfter(dueDate)) {
         const overdue = scoreGenerationDate.diff(dueDate, "days");
@@ -885,7 +902,16 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
   }
 
   await MilestoneBucketA.deleteMany({ customer_id, store_id, storeProfile_id });
-  await MilestoneBucketA.insertMany(unpaidMilestones);
+  // Dedupe by (invoiceId, milestoneId) — same milestone can appear in both A and B
+  const seen = new Map();
+  for (const doc of unpaidMilestones) {
+    const key = `${doc.invoiceId}-${doc.milestoneId}`;
+    if (!seen.has(key)) seen.set(key, doc);
+  }
+  const uniqueUnpaid = [...seen.values()];
+  if (uniqueUnpaid.length > 0) {
+    await MilestoneBucketA.insertMany(uniqueUnpaid);
+  }
 
   return { totalEarnedPoints, rawScore, finalScore };
 }
@@ -1163,6 +1189,13 @@ async function calculateSmartScoreForCustomer(customer_id, store_id, storeProfil
         totalSmartScore: SmartScore,
       },
     },
+    { upsert: true, new: true }
+  );
+
+  // shop score would be addition of each customer's smart score per month, shop score = customer1.smartScore + customer2.smartScore + ... + customerN.smartScore divided by customer count
+  await ShopScoreSnapShot.findOneAndUpdate(
+    { store_id, storeProfile_id, month: prevFrame.startDate },
+    { $inc: { totalSmartScore: SmartScore, customerCount: 1 } },
     { upsert: true, new: true }
   );
 

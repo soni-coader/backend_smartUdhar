@@ -1267,7 +1267,7 @@ const deleteInvoice = async (req, res) => {
     }
 
     // 💸 Payment History Delete + Amount Calculation
-    const { totalAmount, todayAmount } = await deletePaymentHistory(invoice._id, session);
+    const { totalAmount, todayAmount } = await deletePaymentHistory(invoice, session);
 
     // 🏪 Update Store Profile Collections
     const storeProfile = await Profile.findById(invoice.storeProfile_id).session(session);

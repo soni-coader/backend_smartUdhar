@@ -1,5 +1,11 @@
 const SmartScoreSnapShot = require("../../../models/store/creditScore/smartScoreSnapShot");
+const ShopScoreSnapShot = require("../../../models/store/creditScore/shopScoreSnapShot");
+const {
+  getAnchoredFrame,
+} = require("../../../controller/store/creditScore/smarScoreCTR");
 const moment = require("moment-timezone");
+
+const DEFAULT_LAST_MONTHS = 6;
 
 function parseDateOrNull(value) {
   if (!value) return null;
@@ -7,31 +13,27 @@ function parseDateOrNull(value) {
   return m.isValid() ? m.toDate() : null;
 }
 
-function getDefaultRange() {
-  const endDate = moment().tz("Asia/Kolkata").endOf("day").toDate();
-  const startDate = moment()
-    .tz("Asia/Kolkata")
-    .subtract(6, "months")
-    .startOf("day")
-    .toDate();
-  return { startDate, endDate };
+/** Us date ko include karke last N frame start dates. Date nahi diya to aaj se last N. */
+function getLastNFrameStartDatesFromDate(n, fromDate) {
+  const base = fromDate ? moment(fromDate).tz("Asia/Kolkata") : moment().tz("Asia/Kolkata");
+  const seen = new Set();
+  const startDates = [];
+  for (let i = 0; i < n; i++) {
+    const d = base.clone().subtract(i, "month");
+    const frame = getAnchoredFrame(d);
+    const key = frame.frameId || frame.startDate.getTime();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    startDates.push(frame.startDate);
+  }
+  return startDates;
 }
 
 // GET /snapshot/:store_id/:storeProfile_id/:customer_id
-// GET /snapshot/:store_id/:storeProfile_id/:customer_id/:startDate/:endDate
-// Also supports query params: ?startDate=...&endDate=...
+// Optional: ?date=... (YYYY-MM-DD) — is date ko include karke last 6 months. Na diya to aaj se last 6.
 async function fetchSnapshot(req, res) {
-  const { store_id, storeProfile_id, customer_id, startDate, endDate } =
-    req.params || {};
-
-  const queryStart =
-    parseDateOrNull(req.query?.startDate) || parseDateOrNull(startDate);
-  const queryEnd =
-    parseDateOrNull(req.query?.endDate) || parseDateOrNull(endDate);
-
-  const { startDate: defaultStart, endDate: defaultEnd } = getDefaultRange();
-  const rangeStart = queryStart || defaultStart;
-  const rangeEnd = queryEnd || defaultEnd;
+  const { store_id, storeProfile_id, customer_id, date } = req.params || {};
+  const queryDate = parseDateOrNull(req.query?.date) || parseDateOrNull(date);
 
   if (!customer_id || !store_id || !storeProfile_id) {
     return res.status(400).json({
@@ -40,19 +42,15 @@ async function fetchSnapshot(req, res) {
     });
   }
 
-  if (!rangeStart || !rangeEnd) {
-    return res.status(400).json({
-      status: "error",
-      message: "Invalid startDate or endDate",
-    });
-  }
+  const fromDate = queryDate || undefined;
+  const frameStartDates = getLastNFrameStartDatesFromDate(DEFAULT_LAST_MONTHS, fromDate);
+  const monthMatch = { $in: frameStartDates };
 
- 
   const snapshots = await SmartScoreSnapShot.find({
     customerId: customer_id,
     store_id,
     storeProfile_id,
-    month: { $gte: rangeStart, $lte: rangeEnd },
+    month: monthMatch,
   })
     .sort({ month: -1 })
     .lean();
@@ -60,13 +58,48 @@ async function fetchSnapshot(req, res) {
   return res.status(200).json({
     status: "success",
     message: "Snapshot fetched successfully",
-    startDate: rangeStart,
-    endDate: rangeEnd,
+    date: fromDate || moment().tz("Asia/Kolkata").toDate(),
+    lastMonths: DEFAULT_LAST_MONTHS,
+    count: snapshots.length,
+    data: snapshots,
+  });
+}
+
+// GET shop-score/snapshot/:store_id/:storeProfile_id — us date ko include karke last 6 months
+async function fetchShopSnapshot(req, res) {
+  const { store_id, storeProfile_id, date } = req.params || {};
+  const queryDate = parseDateOrNull(req.query?.date) || parseDateOrNull(date);
+
+  if (!store_id || !storeProfile_id) {
+    return res.status(400).json({
+      status: "error",
+      message: "store_id, storeProfile_id are required",
+    });
+  }
+
+  const fromDate = queryDate || undefined;
+  const frameStartDates = getLastNFrameStartDatesFromDate(DEFAULT_LAST_MONTHS, fromDate);
+  const monthMatch = { $in: frameStartDates };
+
+  const snapshots = await ShopScoreSnapShot.find({
+    store_id,
+    storeProfile_id,
+    month: monthMatch,
+  })
+    .sort({ month: -1 })
+    .lean();
+
+  return res.status(200).json({
+    status: "success",
+    message: "Shop score snapshot fetched successfully",
+    date: fromDate || moment().tz("Asia/Kolkata").toDate(),
+    lastMonths: DEFAULT_LAST_MONTHS,
     count: snapshots.length,
     data: snapshots,
   });
 }
 
 module.exports = {
-  fetchSnapshot
+  fetchSnapshot,
+  fetchShopSnapshot,
 };

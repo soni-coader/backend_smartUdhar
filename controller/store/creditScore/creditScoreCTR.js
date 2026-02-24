@@ -113,33 +113,33 @@ function VenderAjustmentGroup04() {
   return 10;
 }
 
-async function deletePaymentHistory(invoice_id, session) {
-  const histories = await PaymentHistoryConsistency.find({ invoice_id }).session(session);
+async function deletePaymentHistory(invoice, session) {
+ // get today's paid amount and total paid amount from invoice
+ // today's paid amount is the amount of the invoice that is paid today
+ // total paid amount is the amount of the invoice that is paid till now 
+ // if invoice is deducted today then in today's paid amount = totalReceived+milestones that are paid today
+ // if invoice is not deducted today then in today's paid amount = milestones that are paid today only
+ // total paid amount is the amount of the invoice totalReceived + milestones that are paid till now
+ // use session 
+ const today = moment().tz("Asia/Kolkata").startOf("day").toDate();
+ const end = moment().tz("Asia/Kolkata").endOf("day").toDate(); 
+ // get milestones that are paid today
+ const milestones = invoice.milestones.filter(m => m.status === "paid" && m.submittedDate >= today && m.submittedDate <= end);  
+ // get total amount of milestones that are paid today
+ let todayAmount  = milestones.reduce((sum, m) => sum + (m.amount || 0), 0);
 
-  if (!histories.length) return { totalAmount: 0, todayAmount: 0 };
-
-  // Total amount
-  const totalAmount = histories.reduce((sum, h) => sum + (h.amount || 0), 0);
-
-  // Today ka amount
-  const start = moment().tz("Asia/Kolkata").startOf("day").toDate();
-  const end = moment().tz("Asia/Kolkata").endOf("day").toDate();
-
-  const todayAmount = histories
-    .filter(h => h.submittedDate >= start && h.submittedDate <= end)
-    .reduce((sum, h) => sum + (h.amount || 0), 0);
-
-  // Delete after calculating
-  await PaymentHistoryConsistency.deleteMany({ invoice_id }).session(session);
-
-  return { totalAmount, todayAmount };
+ // get total amount of milestones that are paid till now
+ let  totalAmount = invoice.milestones.filter(m => m.status === "paid").reduce((sum, m) => sum + (m.amount || 0), 0);
+ if(invoice.createdAt >= today && invoice.createdAt <= end) {
+  todayAmount  += invoice.totalReceived;
+}
+ totalAmount += invoice.totalReceived;
+ // use session to delete payment history
+ await PaymentHistoryConsistency.deleteMany({ invoice_id: invoice._id, submittedDate: { $gte: today, $lte: end } }, { session });
+  return { todayAmount ,  totalAmount };
 }
 
 
-
-async function getAllCreditScores() {
-
-}
 module.exports = {
   calculateGroup01,
   savePaymentHistory,
