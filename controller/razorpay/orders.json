@@ -1,0 +1,10 @@
+[
+  {
+    "order_id": "order_SKmPKAFAb1io2J",
+    "amount": 100000,
+    "currency": "INR",
+    "receipt": "receipt#1",
+    "status": "paid",
+    "payment_id": "pay_SKmQh1kT8nIknF"
+  }
+]

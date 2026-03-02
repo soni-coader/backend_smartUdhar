@@ -8,6 +8,9 @@ const Invoice = require(path.join(
 const XLSX = require("xlsx");
 const moment = require("moment-timezone");
 const { getAnchoredFrame, syncVendorScoreUdharMonthly } = require("../creditScore/smarScoreCTR");
+const { getActiveSubscription } = require("../subscription/subscriptionCTR");
+
+const FREE_PLAN_CUSTOMER_LIMIT = 100;
 
 const createCustomer = async (req, res) => {
   const imagePath = req.file ? `${req.file.filename}` : "";
@@ -52,6 +55,18 @@ const createCustomer = async (req, res) => {
         success: false,
         message: `Missing required fields: ${missingFields.join(", ")}`,
       });
+    }
+
+    // Free plan: max 100 customers. If no active subscription, enforce limit.
+    const activeSub = await getActiveSubscription(store_id);
+    if (!activeSub) {
+      const customerCount = await Customer.countDocuments({ store_id });
+      if (customerCount >= FREE_PLAN_CUSTOMER_LIMIT) {
+        return res.status(403).json({
+          success: false,
+          message: `Free plan limit (${FREE_PLAN_CUSTOMER_LIMIT} customers) reached. Upgrade to add more.`,
+        });
+      }
     }
 
     const customer = new Customer({

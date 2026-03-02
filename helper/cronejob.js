@@ -1,6 +1,7 @@
 const cron = require("node-cron");
 const { resetTodayCollection } = require("../controller/store/profile/storeProfileCTR");
 const { calculateAllCustomersSmartScore } = require("../controller/store/creditScore/smarScoreCTR");
+const { expireDueSubscriptions } = require("../controller/store/subscription/subscriptionCTR");
 
 // Skip cron jobs in test environment
 if (process.env.NODE_ENV !== 'test') {
@@ -12,6 +13,19 @@ if (process.env.NODE_ENV !== 'test') {
       // console.log("✅ All profiles reset successfully.");
     } catch (err) {
       console.error("❌ Error resetting today_collection:", err);
+    }
+  });
+
+  // Runs every day at 12:05 AM - Expire subscriptions whose end_date has passed
+  cron.schedule("5 0 * * *", async () => {
+    console.log("📅 Running subscription expiry check:", new Date().toLocaleString());
+    try {
+      const result = await expireDueSubscriptions();
+      if (result.expiredCount > 0) {
+        console.log("✅ Subscriptions expired:", result.expiredCount);
+      }
+    } catch (err) {
+      console.error("❌ Error expiring subscriptions:", err);
     }
   });
 

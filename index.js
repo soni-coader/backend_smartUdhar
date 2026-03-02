@@ -1,4 +1,15 @@
-require('dotenv').config();
+const path = require('path');
+const fs = require('fs');
+
+// Load env by segment: local | test | production (default: local)
+const nodeEnv = process.env.NODE_ENV;
+const envSegment = nodeEnv === 'test' ? 'test' : nodeEnv === 'production' ? 'production' : 'local';
+const envPath = path.join(__dirname, `.env.${envSegment}`);
+if (fs.existsSync(envPath)) {
+  require('dotenv').config({ path: envPath });
+} else {
+  require('dotenv').config();
+}
 const express = require('express');
 const cors = require('cors');
 
@@ -6,7 +17,7 @@ const bodyParser = require('body-parser');
 var cookieParser = require('cookie-parser');
 require('./config/db');
 const axios = require("axios");
-const path = require("path");
+
 const common = require("./helper/common");
 
 // Swagger documentation
@@ -38,6 +49,9 @@ const storeCreditScoreRoutes = require('./routes/store/creditScore/creditScore')
 const smartScoreRoute = require('./routes/store/creditScore/smartScore.js')
 const operationSmartScoreRoute = require('./routes/store/creditScore/operationSmartScore.js')
 const storeReportRoutes = require('./routes/store/reports/reports');
+const storeSubscriptionPlanRoutes = require('./routes/store/subscription/planRoutes');
+const storeSubscriptionRoutes = require('./routes/store/subscription/subscriptionRoutes');
+const razorpayRoutes = require('./routes/razorpay/razorpayRoutes');
 // store routesend
 
 // admin routes start
@@ -182,6 +196,9 @@ app.use(storeReportRoutes)
 app.use(storeCreditScoreRoutes)
 app.use(smartScoreRoute)
 app.use(operationSmartScoreRoute)
+app.use(storeSubscriptionPlanRoutes)
+app.use(storeSubscriptionRoutes)
+app.use("/razorpay", razorpayRoutes)
 // Load admin Routes
 app.use(adminAuthRoutes)
 app.use(adminDashboard)

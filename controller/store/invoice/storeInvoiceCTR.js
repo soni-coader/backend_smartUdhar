@@ -1876,24 +1876,16 @@ const AllTransaction = async (req, res) => {
       .map((inv) => {
         let milestones = [...inv.milestones];
 
-        if (inv.totalReceived && inv.totalReceived > 0) {
-          const alreadyAdded = milestones.some(
-            (m) => m.milestoneName === "Initial Payment"
-          );
-
-          if (!alreadyAdded) {
-            const now = new Date();
-
-            milestones.unshift({
+        if (inv.totalReceived && inv.totalReceived > 0) {  
+           milestones.unshift({
               milestoneName: "Initial Payment",
               amount: inv.totalReceived,
               paymentMode: inv.paymentMode,
-              dueDate: now,
-              submittedDate: now,
+              dueDate: "",
+              submittedDate: inv.createdAt,
               status: "Paid",
               counted: true,
-            });
-          }
+            });         
         }
 
         if (paymentStatus || (startDate && endDate)) {
@@ -1915,8 +1907,6 @@ const AllTransaction = async (req, res) => {
 
               return due >= start && due <= end;
             })();
-
-
             return matchStatus && matchDate;
           });
         }
