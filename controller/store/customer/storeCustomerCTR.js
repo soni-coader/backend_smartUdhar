@@ -39,8 +39,7 @@ const createCustomer = async (req, res) => {
     // Define required fields
     const requiredFields = {
       name,
-      mobile,
-      email,
+      mobile, 
       store_id,
       storeProfile_id,
     };

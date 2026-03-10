@@ -1,14 +1,30 @@
 const path = require('path');
 const fs = require('fs');
 
-// Load env by segment: local | test | production (default: local)
-const nodeEnv = process.env.NODE_ENV;
-const envSegment = nodeEnv === 'test' ? 'test' : nodeEnv === 'production' ? 'production' : 'local';
+// From .env read ONLY NODE_ENV (rest of .env is not loaded)
+const envPathDefault = path.join(__dirname, '.env');
+if (fs.existsSync(envPathDefault)) {
+  const envContent = fs.readFileSync(envPathDefault, 'utf8');
+  const match = envContent.match(/^\s*NODE_ENV\s*=\s*(.+)/m);
+  if (match) {
+    const val = match[1].trim().split(/#/)[0].trim().replace(/^["']|["']$/g, '');
+    if (val) process.env.NODE_ENV = val;
+  }
+}
+
+// Load only the segment file by NODE_ENV: test | local | production
+const nodeEnv = (process.env.NODE_ENV || '').trim().toLowerCase();
+let envSegment = 'local';
+if (nodeEnv === 'test') envSegment = 'test';
+else if (nodeEnv === 'production') envSegment = 'production';
+else if (nodeEnv === 'local') envSegment = 'local';
+
 const envPath = path.join(__dirname, `.env.${envSegment}`);
+const envExamplePath = path.join(__dirname, `.env.${envSegment}.example`);
 if (fs.existsSync(envPath)) {
   require('dotenv').config({ path: envPath });
-} else {
-  require('dotenv').config();
+} else if (fs.existsSync(envExamplePath)) {
+  require('dotenv').config({ path: envExamplePath });
 }
 const express = require('express');
 const cors = require('cors');
@@ -55,18 +71,18 @@ const razorpayRoutes = require('./routes/razorpay/razorpayRoutes');
 // store routesend
 
 // admin routes start
-const adminAuthRoutes = require('./routes/admin/auth/authRoutes');
-const adminDashboard = require('./routes/admin/dashboard/dashboard');
-const adminAllStore = require('./routes/admin/strore/store');
-const adminAllCustomer = require('./routes/admin/strore/customerRoutes');
-const adminAllProduct = require('./routes/admin/strore/productRoutes');
-const adminAllStaff = require('./routes/admin/strore/staffRoutes');
-const adminAllInvoice = require('./routes/admin/strore/invoiceRoutes');
-const adminAllExpense = require('./routes/admin/strore/expenseRoutes');
+// const adminAuthRoutes = require('./routes/admin/auth/authRoutes');
+// const adminDashboard = require('./routes/admin/dashboard/dashboard');
+// const adminAllStore = require('./routes/admin/strore/store');
+// const adminAllCustomer = require('./routes/admin/strore/customerRoutes');
+// const adminAllProduct = require('./routes/admin/strore/productRoutes');
+// const adminAllStaff = require('./routes/admin/strore/staffRoutes');
+// const adminAllInvoice = require('./routes/admin/strore/invoiceRoutes');
+// const adminAllExpense = require('./routes/admin/strore/expenseRoutes');
 
-const adminNotification = require('./routes/admin/notifications/notifications');
-const adminNotificationType = require('./routes/admin/notifications/notificationType');
-const adminPlanRoutes = require('./routes/admin/plans/planRoutes');
+// const adminNotification = require('./routes/admin/notifications/notifications');
+// const adminNotificationType = require('./routes/admin/notifications/notificationType');
+// const adminPlanRoutes = require('./routes/admin/plans/planRoutes');
 // admin routes end
 
 // const userRoutes   = require('./routes/userRoutes');
@@ -200,17 +216,17 @@ app.use(storeSubscriptionPlanRoutes)
 app.use(storeSubscriptionRoutes)
 app.use("/razorpay", razorpayRoutes)
 // Load admin Routes
-app.use(adminAuthRoutes)
-app.use(adminDashboard)
-app.use(adminAllStore)
-app.use(adminNotification)
-app.use(adminPlanRoutes)
-app.use(adminAllCustomer)
-app.use(adminAllProduct)
-app.use(adminAllStaff)
-app.use(adminAllInvoice)
-app.use(adminAllExpense)
-app.use(adminNotificationType)
+// app.use(adminAuthRoutes)
+// app.use(adminDashboard)
+// app.use(adminAllStore)
+// app.use(adminNotification)
+// app.use(adminPlanRoutes)
+// app.use(adminAllCustomer)
+// app.use(adminAllProduct)
+// app.use(adminAllStaff)
+// app.use(adminAllInvoice)
+// app.use(adminAllExpense)
+// app.use(adminNotificationType)
 // app.use(adminStoreRoutes)
 
 

@@ -1,7 +1,8 @@
 node_modules/
+
+# Env — do not track any env file
 .env
-.env.local
-.env.production
+.env.*
 
 # Ignore everything inside assets
 assets/*
