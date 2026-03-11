@@ -4,8 +4,8 @@ global:
 scrape_configs:
   - job_name: "node_app"
     static_configs:
-      - targets: ["node-app:5000"]
+      - targets: ["82.25.105.81:5000"]
   - job_name: "node-exporter"
     static_configs:
-      - targets: ["node-exporter:9100"]
+      - targets: ["82.25.105.81:9100"]
 
