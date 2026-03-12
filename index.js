@@ -93,6 +93,8 @@ const logger = require("./logger");
 
 
 const app = express();
+// Needed for correct client IP when behind proxy/load balancer
+app.set("trust proxy", 1);
 app.use(cors({
   origin: true, // reflect request origin automatically
   credentials: true

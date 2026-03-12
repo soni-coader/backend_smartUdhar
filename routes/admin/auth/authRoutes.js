@@ -2,6 +2,10 @@ var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
 const common = require("../../../helper/common");
+const {
+  otpSendIpLimiter,
+  otpVerifyIpLimiter,
+} = require("../../../middleware/ipRateLimit");
 
 const {
   adminLoginOTP,
@@ -64,7 +68,7 @@ router.get("/", function (req, res, next) {
  *         description: Internal server error
  */
 // Public Routes
-router.post("/admin-auth/login-otp", asyncHandler(adminLoginOTP));
+router.post("/admin-auth/login-otp", otpSendIpLimiter, asyncHandler(adminLoginOTP));
 
 /**
  * @swagger
@@ -118,7 +122,11 @@ router.post("/admin-auth/login-otp", asyncHandler(adminLoginOTP));
  *       500:
  *         description: Internal server error
  */
-router.post("/admin-auth/login-verify", asyncHandler(adminLoginVerified));
+router.post(
+  "/admin-auth/login-verify",
+  otpVerifyIpLimiter,
+  asyncHandler(adminLoginVerified)
+);
 
 /**
  * @swagger

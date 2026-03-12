@@ -2,6 +2,10 @@ var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
 const common = require("../../../helper/common");
+const {
+  otpSendIpLimiter,
+  otpVerifyIpLimiter,
+} = require("../../../middleware/ipRateLimit");
 
 const {
   storeRegistration,
@@ -74,7 +78,7 @@ router.get("/", function (req, res, next) {});
  *         description: Internal server error
  */
 // Public Routes
-router.post("/store-auth/register", asyncHandler(storeRegistration));
+router.post("/store-auth/register", otpSendIpLimiter, asyncHandler(storeRegistration));
 
 /**
  * @swagger
@@ -134,7 +138,11 @@ router.post("/store-auth/register", asyncHandler(storeRegistration));
  *       500:
  *         description: Internal server error
  */
-router.post("/store-auth/verification", asyncHandler(storeVerificationByMobileOTP));
+router.post(
+  "/store-auth/verification",
+  otpVerifyIpLimiter,
+  asyncHandler(storeVerificationByMobileOTP)
+);
 
 /**
  * @swagger
@@ -182,7 +190,7 @@ router.post("/store-auth/verification", asyncHandler(storeVerificationByMobileOT
  *       500:
  *         description: Internal server error
  */
-router.post('/store-auth/login-otp', asyncHandler(storeLoginOTP))
+router.post("/store-auth/login-otp", otpSendIpLimiter, asyncHandler(storeLoginOTP));
 
 /**
  * @swagger
@@ -250,7 +258,11 @@ router.post('/store-auth/login-otp', asyncHandler(storeLoginOTP))
  *       500:
  *         description: Internal server error
  */
-router.post('/store-auth/login-verify', asyncHandler(storeLoginVerified))
+router.post(
+  "/store-auth/login-verify",
+  otpVerifyIpLimiter,
+  asyncHandler(storeLoginVerified)
+);
 
 /**
  * @swagger
@@ -290,7 +302,7 @@ router.post('/store-auth/login-verify', asyncHandler(storeLoginVerified))
  *       500:
  *         description: Internal server error
  */
-router.post('/store-auth/refresh-token/:refreshToken', asyncHandler(refreshAccessToken))
+router.post("/store-auth/refresh-token/:refreshToken", asyncHandler(refreshAccessToken));
 
 /**
  * @swagger
