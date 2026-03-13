@@ -1,4 +1,5 @@
 const path = require("path");
+const common = require("../../../helper/common");
 const Profile = require(path.join(__dirname, "../../../models/store/profile/profile"));
 
 const moment = require("moment-timezone");
@@ -102,6 +103,9 @@ const createProfile = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     const profileId = req.params.id;
+    if (!common.isValidObjectId(profileId)) {
+      return res.status(400).json({ status: "failed", message: "Invalid ID" });
+    }
     const profile = await Profile.findById(profileId);
 
     if (!profile) {
@@ -222,7 +226,9 @@ const updateTodayAmount = async (req, res) => {
 const findProfileById = async (req, res) => {
   try {
     const profileId = req.params.id;
-
+    if (!common.isValidObjectId(profileId)) {
+      return res.status(400).json({ status: "failed", message: "Invalid ID" });
+    }
     const profile = await Profile.findById(profileId);
 
     if (!profile) {
@@ -257,7 +263,10 @@ const findProfileById = async (req, res) => {
 // Find All Profiles
 const findAllProfiles = async (req, res) => {
   try {
-    const { store_id } = req.params;  
+    const { store_id } = req.params;
+    if (!common.isValidObjectId(store_id)) {
+      return res.status(400).json({ status: "failed", message: "Invalid store ID" });
+    }
     // store check
     if(store_id != req.store_id){
       return res.status(404).json({
@@ -319,6 +328,9 @@ const findAllProfiles = async (req, res) => {
 const deleteProfileById = async (req, res) => {
   try {
     const profileId = req.params.id;
+    if (!common.isValidObjectId(profileId)) {
+      return res.status(400).json({ status: "failed", message: "Invalid ID" });
+    }
     const profile = await Profile.findById(profileId);
 
     if (!profile) {

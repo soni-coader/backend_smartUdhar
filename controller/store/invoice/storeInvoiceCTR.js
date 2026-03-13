@@ -53,6 +53,7 @@ const udharMonthlySchema = require("../../../models/store/invoice/udharMonthly")
 const DeletedInvoice = require("../../../models/store/invoice/deletedInvoice");
 
 const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets, upsertUdharMonthly, reverseUdharOnInvoiceDelete, updateUdharAdjustment, upsertDurationConsistency } = require("../creditScore/smarScoreCTR");
+const common = require("../../../helper/common");
 const logger = require("../../../logger");
 
 const createInvoice = async (req, res) => {
@@ -443,6 +444,9 @@ const updateInvoice = async (req, res) => {
 
   try {
     const invoiceId = req.params.id;
+    if (!common.isValidObjectId(invoiceId)) {
+      return res.status(400).json({ status: "error", message: "Invalid invoice ID" });
+    }
 
     // ---------------- DATE VALIDATOR ----------------
     const isPastDate = (date) => {
@@ -776,12 +780,12 @@ const getAllInvoicesOfCustomer = async (req, res) => {
 const paidMilestones = async (req, res) => {
   try {
     const _id = req.params.id;
+    if (!common.isValidObjectId(_id)) {
+      return res.status(400).json({ success: false, message: "Invalid invoice ID" });
+    }
     const { milestones } = req.body;
 
     // ---------------- VALIDATION ----------------
-    if (!_id) {
-      return res.status(400).json({ success: false, message: "Invoice ID is required" });
-    }
 
     if (!Array.isArray(milestones)) {
       return res.status(400).json({ success: false, message: "Milestones must be an array" });
@@ -1040,8 +1044,10 @@ const paidMilestones = async (req, res) => {
 const findInvoiceById = async (req, res) => {
   try {
     const id = req.params.id;
-    const _id = id;
-    const invoice = await Invoice.findById({ _id });
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ status: "error", message: "Invalid ID" });
+    }
+    const invoice = await Invoice.findById(id);
 
     if (!invoice) {
       return res
@@ -1067,6 +1073,9 @@ const findInvoiceById = async (req, res) => {
 const updatePartialAmount = async (req, res) => {
   try {
     const invoiceId = req.params.id;
+    if (!common.isValidObjectId(invoiceId)) {
+      return res.status(400).json({ status: "error", message: "Invalid invoice ID" });
+    }
     const invoice = await Invoice.findById(invoiceId);
     if (!invoice) {
       return res.status(404).json({
@@ -1111,6 +1120,9 @@ const updatePartialAmount = async (req, res) => {
 const deletePartialAmount = async (req, res) => {
   try {
     const invoiceId = req.params.id;
+    if (!common.isValidObjectId(invoiceId)) {
+      return res.status(400).json({ status: "error", message: "Invalid invoice ID" });
+    }
     const invoice = await Invoice.findById(invoiceId);
     if (!invoice) {
       return res.status(404).json({
@@ -1159,6 +1171,9 @@ const deleteInvoice = async (req, res) => {
 
   try {
     const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ status: "error", message: "Invalid invoice ID" });
+    }
 
     // 🧾 Fetch invoice
     const invoice = await Invoice.findById(id).session(session);
@@ -1652,6 +1667,9 @@ const dashboardExport = async (req, res) => {
   try {
     const store_id = req.params.store_id;
     const storeProfile_id = req.params.storeProfile_id;
+    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
     // Define the match condition based on filterType
     let matchCondition = {};
 

@@ -1,3 +1,4 @@
+const common = require("../../../helper/common");
 const Subscription = require("../../../models/store/subscription/subscription");
 const moment = require("moment-timezone");
 
@@ -101,7 +102,11 @@ const getSubscriptions = async (req, res) => {
  */
 const getSingleSubscription = async (req, res) => {
   try {
-    const subscription = await Subscription.findById(req.params.id)
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, error: "Invalid ID" });
+    }
+    const subscription = await Subscription.findById(id)
       .populate("plan_id", "name price billing_cycle currency")
       .populate("store_id", "name")
       .lean();
@@ -120,7 +125,11 @@ const getSingleSubscription = async (req, res) => {
  */
 const updateSubscription = async (req, res) => {
   try {
-    const subscription = await Subscription.findById(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, error: "Invalid ID" });
+    }
+    const subscription = await Subscription.findById(id);
     if (!subscription) {
       return res.status(404).json({ success: false, error: "Subscription not found" });
     }
@@ -159,7 +168,11 @@ const updateSubscription = async (req, res) => {
  */
 const deleteSubscription = async (req, res) => {
   try {
-    const subscription = await Subscription.findById(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, error: "Invalid ID" });
+    }
+    const subscription = await Subscription.findById(id);
     if (!subscription) {
       return res.status(404).json({ success: false, error: "Subscription not found" });
     }

@@ -1,4 +1,5 @@
 const path = require("path");
+const common = require("../../../helper/common");
 const Expense = require(path.join(__dirname,"../../../models/store/expense/expense"));
 const moment = require("moment-timezone");
 const mongoose = require("mongoose"); 
@@ -54,6 +55,9 @@ const createExpense = async (req, res) => {
 const getAllExpenses = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
+    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
     const { page = 1, limit = 10, startDate, endDate } = req.query;
 
     const pageInt = parseInt(page);
@@ -103,7 +107,9 @@ const getAllExpenses = async (req, res) => {
 const updateExpense = async (req, res) => {
   try {
     const { id } = req.params;
-
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid ID" });
+    }
     const {
       date,
       expenseCategory,
@@ -156,7 +162,9 @@ const updateExpense = async (req, res) => {
 
 const deleteExpense = async (req, res) => {
   const _id = req.params.id;
-
+  if (!common.isValidObjectId(_id)) {
+    return res.status(400).json({ success: false, message: "Invalid ID" });
+  }
   const deleted = await Expense.findByIdAndDelete(_id);
 
   if (!deleted) {
@@ -172,7 +180,9 @@ const deleteExpense = async (req, res) => {
 
 const findExpenseById = async (req, res) => {
   const _id = req.params.id;
-
+  if (!common.isValidObjectId(_id)) {
+    return res.status(400).json({ success: false, message: "Invalid ID" });
+  }
   const expense = await Expense.findById(_id);
 
   if (!expense) {

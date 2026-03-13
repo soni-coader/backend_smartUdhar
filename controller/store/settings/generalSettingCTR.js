@@ -1,3 +1,4 @@
+const common = require("../../../helper/common");
 const GeneralSettings = require("../../../models/store/settings/generalSettings");
 
 // ✅ Create
@@ -13,8 +14,12 @@ exports.createGeneralSettings = async (req, res) => {
 // ✅ Update
 exports.updateGeneralSettings = async (req, res) => {
   try {
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid ID" });
+    }
     const data = await GeneralSettings.findByIdAndUpdate(
-      req.params.id,
+      id,
       req.body,
       { new: true, runValidators: true }
     );
@@ -30,7 +35,11 @@ exports.updateGeneralSettings = async (req, res) => {
 // ✅ Find by ID
 exports.findGeneralSettingsById = async (req, res) => {
   try {
-    const data = await GeneralSettings.findById(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid ID" });
+    }
+    const data = await GeneralSettings.findById(id);
     if (!data) {
       return res.status(404).json({ success: false, message: "Not found" });
     }
@@ -43,6 +52,9 @@ exports.findGeneralSettingsById = async (req, res) => {
 exports.findGeneralAllSettings = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
+    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
     const data = await GeneralSettings.find({ store_id, storeProfile_id });
     if (!data) {
       return res.status(404).json({ success: false, message: "Not found" });
@@ -59,7 +71,11 @@ exports.findGeneralAllSettings = async (req, res) => {
 // ✅ Delete
 exports.deleteGeneralSettingsById = async (req, res) => {
   try {
-    const data = await GeneralSettings.findByIdAndDelete(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid ID" });
+    }
+    const data = await GeneralSettings.findByIdAndDelete(id);
     if (!data) {
       return res.status(404).json({ success: false, message: "Not found" });
     }

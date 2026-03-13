@@ -1,7 +1,12 @@
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const jwt_secret = process.env.JWT_TOKEN_SECRET;
 const Store = require("../models/store/auth/store");
 const logger = require("../logger");
+
+/** Validate MongoDB ObjectId; use before findById/findByIdAndUpdate etc. */
+exports.isValidObjectId = (id) =>
+  id != null && String(id).length > 0 && mongoose.Types.ObjectId.isValid(id);
 
 exports.tokenmiddleware = async (req, res, next) => {
   try {

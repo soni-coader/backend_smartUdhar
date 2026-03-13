@@ -1,3 +1,4 @@
+const common = require("../../../helper/common");
 const Plan = require("../../../models/store/subscription/plan");
 const moment = require("moment-timezone");
 
@@ -81,7 +82,11 @@ const getPlans = async (req, res) => {
  */
 const getSinglePlan = async (req, res) => {
   try {
-    const plan = await Plan.findById(req.params.id).lean();
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, error: "Invalid ID" });
+    }
+    const plan = await Plan.findById(id).lean();
     if (!plan) {
       return res.status(404).json({ success: false, error: "Plan not found" });
     }
@@ -97,7 +102,11 @@ const getSinglePlan = async (req, res) => {
  */
 const updatePlan = async (req, res) => {
   try {
-    let plan = await Plan.findById(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, error: "Invalid ID" });
+    }
+    let plan = await Plan.findById(id);
     if (!plan) {
       return res.status(404).json({ success: false, error: "Plan not found" });
     }
@@ -142,7 +151,11 @@ const updatePlan = async (req, res) => {
  */
 const deletePlan = async (req, res) => {
   try {
-    const plan = await Plan.findById(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, error: "Invalid ID" });
+    }
+    const plan = await Plan.findById(id);
     if (!plan) {
       return res.status(404).json({ success: false, error: "Plan not found" });
     }

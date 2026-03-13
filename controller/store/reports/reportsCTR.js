@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const path = require("path");
 const moment = require("moment-timezone");
 const logger = require("../../../logger");
+const common = require("../../../helper/common");
 const Invoice = require(path.join(
     __dirname,
     "../../../models/store/invoice/invoice"
@@ -13,6 +14,12 @@ const fetchReports = async (req, res) => {
     try {
         const store_id = req.params.store_id;
         const storeProfile_id = req.params.storeProfile_id;
+        if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid store ID or store profile ID",
+            });
+        }
         // Define the match condition based on filterType
         let matchCondition = {};
 

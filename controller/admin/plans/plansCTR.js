@@ -1,3 +1,4 @@
+const common = require("../../../helper/common");
 const Plan = require("../../../models/admin/plans/plans");
 const moment = require("moment-timezone");
 
@@ -84,7 +85,11 @@ const getPlans = async (req, res) => {
  */
 const getSinglePlan = async (req, res) => {
     try {
-        const plan = await Plan.findById(req.params.id);
+        const id = req.params.id;
+        if (!common.isValidObjectId(id)) {
+            return res.status(400).json({ success: false, error: "Invalid ID" });
+        }
+        const plan = await Plan.findById(id);
         if (!plan) {
             return res.status(404).json({ success: false, error: "Plan not found" });
         }
@@ -101,8 +106,12 @@ const getSinglePlan = async (req, res) => {
  */
 const updatePlan = async (req, res) => {
     try {
+        const id = req.params.id;
+        if (!common.isValidObjectId(id)) {
+            return res.status(400).json({ success: false, error: "Invalid ID" });
+        }
         // Ensure plan exists
-        let plan = await Plan.findById(req.params.id);
+        let plan = await Plan.findById(id);
         if (!plan) {
             return res.status(404).json({ success: false, error: "Plan not found" });
         }
@@ -122,7 +131,7 @@ const updatePlan = async (req, res) => {
 
         req.body.updatedAt = moment().tz("Asia/Kolkata").toDate(); // update timestamp
 
-        plan = await Plan.findByIdAndUpdate(req.params.id, req.body, {
+        plan = await Plan.findByIdAndUpdate(id, req.body, {
             new: true,
             runValidators: true,
         });
@@ -140,7 +149,11 @@ const updatePlan = async (req, res) => {
  */
 const deletePlan = async (req, res) => {
     try {
-        const plan = await Plan.findById(req.params.id);
+        const id = req.params.id;
+        if (!common.isValidObjectId(id)) {
+            return res.status(400).json({ success: false, error: "Invalid ID" });
+        }
+        const plan = await Plan.findById(id);
         if (!plan) {
             return res.status(404).json({ success: false, error: "Plan not found" });
         }

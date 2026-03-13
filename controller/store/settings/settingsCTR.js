@@ -1,5 +1,6 @@
 // controller/store/storeBankDetailCTR.js
 const path = require("path");
+const common = require("../../../helper/common");
 const StoreBankDetail = require(path.join(__dirname, "../../../models/store/settings/settings"));
 
 // Create Bank Detail
@@ -31,7 +32,11 @@ const createBankDetail = async (req, res) => {
 // Find Bank Detail by ID
 const findBankDetailById = async (req, res) => {
   try {
-    const bankDetail = await StoreBankDetail.findById(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ status: "error", message: "Invalid ID" });
+    }
+    const bankDetail = await StoreBankDetail.findById(id);
 
     if (!bankDetail) {
       return res.status(404).json({
@@ -55,7 +60,9 @@ const findBankDetailById = async (req, res) => {
 const findBankDetailByAll = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    
+    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
+      return res.status(400).json({ status: "error", message: "Invalid store ID or store profile ID" });
+    }
     const bankDetails = await StoreBankDetail.find({ store_id, storeProfile_id });
 
     if (!bankDetails || bankDetails.length === 0) {
@@ -79,8 +86,12 @@ const findBankDetailByAll = async (req, res) => {
 // Update Bank Detail by ID
 const updateBankDetail = async (req, res) => {
   try {
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ status: "error", message: "Invalid ID" });
+    }
     const bankDetail = await StoreBankDetail.findByIdAndUpdate(
-      req.params.id,
+      id,
       req.body,
       { new: true, runValidators: true }
     );
@@ -108,7 +119,11 @@ const updateBankDetail = async (req, res) => {
 // Delete Bank Detail by ID
 const deleteBankDetailById = async (req, res) => {
   try {
-    const bankDetail = await StoreBankDetail.findByIdAndDelete(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ status: "error", message: "Invalid ID" });
+    }
+    const bankDetail = await StoreBankDetail.findByIdAndDelete(id);
 
     if (!bankDetail) {
       return res.status(404).json({

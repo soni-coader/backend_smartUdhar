@@ -1,3 +1,4 @@
+const common = require("../../../helper/common");
 const InvoiceTemplateSettings = require("../../../models/store/settings/invoiceCustomisation");
 
 // ✅ Create
@@ -17,8 +18,12 @@ exports.createInvoiceTemplateSettings = async (req, res) => {
 // ✅ Update
 exports.updateInvoiceTemplateSettings = async (req, res) => {
   try {
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid ID" });
+    }
     const data = await InvoiceTemplateSettings.findByIdAndUpdate(
-      req.params.id,
+      id,
       req.body,
       { new: true, runValidators: true }
     );
@@ -34,7 +39,11 @@ exports.updateInvoiceTemplateSettings = async (req, res) => {
 // ✅ Find by ID
 exports.findInvoiceTemplateSettingsById = async (req, res) => {
   try {
-    const data = await InvoiceTemplateSettings.findById(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid ID" });
+    }
+    const data = await InvoiceTemplateSettings.findById(id);
     if (!data) {
       return res.status(404).json({ success: false, message: "Not found" });
     }
@@ -47,7 +56,9 @@ exports.findInvoiceTemplateSettingsById = async (req, res) => {
 exports.findInvoiceTemplateSettingsByAll = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    
+    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
     const data = await InvoiceTemplateSettings.find({ store_id, storeProfile_id });
     
     if (!data) {
@@ -64,7 +75,11 @@ exports.findInvoiceTemplateSettingsByAll = async (req, res) => {
 // ✅ Delete
 exports.deleteInvoiceTemplateSettingsById = async (req, res) => {
   try {
-    const data = await InvoiceTemplateSettings.findByIdAndDelete(req.params.id);
+    const id = req.params.id;
+    if (!common.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid ID" });
+    }
+    const data = await InvoiceTemplateSettings.findByIdAndDelete(id);
     if (!data) {
       return res.status(404).json({ success: false, message: "Not found" });
     }
