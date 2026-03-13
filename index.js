@@ -205,8 +205,16 @@ app.use("/razorpay", razorpayRoutes)
 // app.use(adminStoreRoutes)
 
 
-const PORT = process.env.PORT;
+const rawPort = process.env.PORT;
+const PORT = (rawPort != null && rawPort !== "") ? parseInt(rawPort, 10) : NaN;
+const validPort = Number.isFinite(PORT) && PORT > 0 && PORT <= 65535 ? PORT : 5000;
+if (!Number.isFinite(PORT) || PORT < 1 || PORT > 65535) {
+  if (rawPort != null && rawPort !== "") {
+    console.error(`Invalid PORT "${rawPort}". Using default 5000.`);
+    logger.warn(`Invalid PORT "${rawPort}". Using default 5000.`);
+  }
+}
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  app.listen(validPort, () => console.log(`Server running on port ${validPort}`));
 }
 module.exports = app;
