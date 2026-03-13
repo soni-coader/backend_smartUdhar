@@ -32,9 +32,6 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 var cookieParser = require('cookie-parser');
 require('./config/db');
-const axios = require("axios");
-
-const common = require("./helper/common");
 
 //cron job
 // index.js

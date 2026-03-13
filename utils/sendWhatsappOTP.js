@@ -2,7 +2,7 @@ const axios = require("axios");
 const logger = require("../logger");
 
 const AUTH_KEY = process.env.MSG91_AUTHKEY;
-const INTEGRATED_NUMBER = "919270711877";
+const INTEGRATED_NUMBER = process.env.INTEGRATED_NUMBER;
 const URL = "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/";
 
 const normalizeMobile = (m) => {
