@@ -98,8 +98,8 @@ app.use(cors({
 }));
 
 app.use(cookieParser());
-app.use(bodyParser.json());
-app.use(express.json());
+app.use(bodyParser.json({ limit: '2mb' }));
+app.use(express.json({ limit: '2mb' }));
 
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
