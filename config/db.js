@@ -2,8 +2,16 @@ const mongoose = require('mongoose');
 const logger = require('../logger');
 //const options = { useNewUrlParser: true, useUnifiedTopology: true, serverSelectionTimeoutMS: 30000 };
 
+const MONGODB_URL = process.env.MONGODB_URL;
+if (!MONGODB_URL || typeof MONGODB_URL !== 'string' || !MONGODB_URL.trim()) {
+  const msg = 'MONGODB_URL is not set or empty. Set it in .env.local / .env.test / .env.production';
+  console.error(msg);
+  logger.error(msg);
+  process.exit(1);
+}
+
 // Mongodb connection
-mongoose.connect(process.env.MONGODB_URL);
+mongoose.connect(MONGODB_URL);
 
 // Mongodb connection success
 mongoose.connection.on('connected', function() {
