@@ -53,6 +53,7 @@ const udharMonthlySchema = require("../../../models/store/invoice/udharMonthly")
 const DeletedInvoice = require("../../../models/store/invoice/deletedInvoice");
 
 const { addMilestoneToBuckets, addOrUpdateMilestoneToBuckets, deleteMilestoneFromBothBuckets, deleteFrequencyInvoiceData, deleteMilestoneFromBuckets, upsertUdharMonthly, reverseUdharOnInvoiceDelete, updateUdharAdjustment, upsertDurationConsistency } = require("../creditScore/smarScoreCTR");
+const logger = require("../../../logger");
 
 const createInvoice = async (req, res) => {
   const session = await mongoose.startSession();
@@ -265,7 +266,7 @@ const createInvoice = async (req, res) => {
       const savePaid = invoiceData.totalReceived || 0;
       CustomerDetails.totalUdhar += saveTotal;
       CustomerDetails.totalPaid += savePaid;
-      console.log(newInvoice);
+      
       
       try {
         await upsertUdharMonthly(
@@ -279,7 +280,7 @@ const createInvoice = async (req, res) => {
           session
         );
       } catch (error) {
-        console.error("Invoice udhar update failed", error.message);
+        logger.error("Unable to update udhar monthly", error);
         throw new Error("Udhar monthly update failed: " + error.message);
       }
 
@@ -300,8 +301,7 @@ const createInvoice = async (req, res) => {
       for (const m of milestones) {
         const status = (m.status || "").toLowerCase();
         const dueDateMoment = moment(m.dueDate, "YYYY-MM-DD");
-        console.log("dueDateMoment",dueDateMoment);
-        console.log("todayMoment",todayMoment);
+        
         // Business rule: past-date milestones cannot created as unpaid and paid
         if (dueDateMoment.isBefore(todayMoment)) {
           throw new Error("Past due milestone cannot be created");
@@ -363,7 +363,7 @@ const createInvoice = async (req, res) => {
     });
   } catch (error) {
     await session.abortTransaction();
-    console.error("Create Invoice Error:", error);
+    logger.error("Unable to create invoice", error);
     return res.status(500).json({
       status: "error",
       message: "Internal Server Error : " + error.message,
@@ -425,7 +425,7 @@ const getAllInvoices = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Fetch Invoices Error:", error);
+    logger.error("Unable to fetch invoices", error);
     return res.status(500).json({
       status: "error",
       message: "Internal Server Error",
@@ -703,7 +703,7 @@ const updateInvoice = async (req, res) => {
           session
         );
       } catch (error) {
-        console.error("Invoice udhar update failed", error.message);
+        logger.error("Unable to update udhar monthly", error);
 
         return res.status(500).json({
           success: "error",
@@ -735,7 +735,7 @@ const updateInvoice = async (req, res) => {
     await session.abortTransaction();
     session.endSession();
 
-    console.error("Update Invoice Error:", error);
+    logger.error("Unable to update invoice", error);
     return res.status(500).json({
       status: "error",
       message: "Internal Server Error",
@@ -763,7 +763,7 @@ const getAllInvoicesOfCustomer = async (req, res) => {
       data: invoices,
     });
   } catch (error) {
-    console.error("Fetch Customer Invoices Error:", error);
+    logger.error("Unable to fetch customer invoices", error);
     return res
       .status(500)
       .json({ status: "error", message: "Internal Server Error" });
@@ -945,7 +945,7 @@ const paidMilestones = async (req, res) => {
             'debt', 
             );
           } catch (error) {
-            console.error("Invoice udhar update failed", error.message);
+            logger.error("Unable to update udhar monthly", error);
 
             return res.status(500).json({
               success: "error",
@@ -1026,7 +1026,7 @@ const paidMilestones = async (req, res) => {
       data: updatedInvoice,
     });
   } catch (error) {
-    console.error("Update Milestones Error:", error);
+    logger.error("Unable to update milestones", error);
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
@@ -1051,7 +1051,7 @@ const findInvoiceById = async (req, res) => {
 
     return res.status(200).json({ status: "success", data: invoice });
   } catch (error) {
-    console.error("Find Invoice Error:", error);
+    logger.error("Unable to find invoice", error);
     return res
       .status(500)
       .json({ status: "error", message: "Internal Server Error" });
@@ -1080,9 +1080,7 @@ const updatePartialAmount = async (req, res) => {
     if (!milestone) return res.status(400).json({ message: "Invalid milestone ID" });
 
     const total = milestone.partialAmount.reduce((s, p) => s + p.amount, 0);
-    console.log(total);
-    console.log(total + partialAmount);
-    console.log(milestone.amount);
+   
 
     if (Number(total) + Number(partialAmount) > milestone.amount) throw Error("Exceeds amount");
 
@@ -1097,7 +1095,7 @@ const updatePartialAmount = async (req, res) => {
       data: invoice,
     });
   } catch (error) {
-    console.error("Update Partial Amount Error:", error);
+    logger.error("Unable to update partial amount", error);
     return res.status(500).json({
       status: "error",
       message: "Internal Server Error",
@@ -1143,7 +1141,7 @@ const deletePartialAmount = async (req, res) => {
     });
   }
   catch (error) {
-    console.error("Delete Partial Amount Error:", error);
+    logger.error("Unable to delete partial amount", error);
     return res.status(500).json({
       status: "error",
       message: "Internal Server Error",
@@ -1226,7 +1224,7 @@ const deleteInvoice = async (req, res) => {
           paymentMode,
         );
       } catch (error) {
-        console.error("Invoice udhar update failed", error.message);
+        logger.error("Unable to update udhar monthly", error);
 
         return res.status(500).json({
           success: "error",
@@ -1301,7 +1299,7 @@ const deleteInvoice = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("Delete Invoice Error:", error);
+    logger.error("Unable to delete invoice", error);
 
     await session.abortTransaction();
     session.endSession();
@@ -1473,7 +1471,7 @@ const filterInvoices = async (req, res) => {
       invoices: tableRows,
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to export invoices data", error);
     res.status(500).json({ error: "Failed to export invoices data" });
   }
 };
@@ -1503,7 +1501,7 @@ const findSequenceValue = async (req, res) => {
         message: "storeProfile_id is required",
       });
     }
-    console.log(storeProfile_id);
+   
 
     const findSequenceValue = await InvoiceCounter.findOne({ storeProfile_id });
 
@@ -1517,7 +1515,7 @@ const findSequenceValue = async (req, res) => {
 
     return res.status(200).json({ status: "success", lastInvoiceId: `INV-${padded}`, NextInvoiceId: `INV-${Nextpadded}` });
   } catch (error) {
-    console.error("Find Invoice Error:", error);
+    logger.error("Unable to find invoice sequence value", error);
     return res
       .status(500)
       .json({ status: "error", message: "Internal Server Error" });
@@ -1643,7 +1641,7 @@ const exportInvoicesPDF = async (req, res) => {
 
     doc.end();
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to export invoices to PDF", error);
     res.status(500).json({ error: "Failed to export PDF" });
   }
 };
@@ -1754,7 +1752,7 @@ const dashboardExport = async (req, res) => {
       data: invoices,
     });
   } catch (error) {
-    console.error("Dashboard Export Error:", error);
+    logger.error("Unable to export dashboard data", error);
     res.status(500).json({ status: "error", message: "Internal Server Error" });
   }
 };
@@ -1790,7 +1788,7 @@ const updateLowStockAlert = async (req, res) => {
       data: alert,
     });
   } catch (error) {
-    console.error("Error updating low stock alert:", error);
+    logger.error("Unable to update low stock alert", error);
     res.status(500).json({
       success: false,
       message: "Internal Server Error",
@@ -1812,7 +1810,7 @@ const paymentHistory = async (req, res) => {
       data: paymentHistories,
     });
   } catch (error) {
-    console.error("Fetch Payment Histories Error:", error);
+    logger.error("Unable to fetch payment histories", error);
     return res.status(500).json({
       status: "error",
       message: "Internal Server Error",
@@ -1940,7 +1938,7 @@ const AllTransaction = async (req, res) => {
       data: updatedInvoices,
     });
   } catch (err) {
-    console.log(err);
+    logger.error("Unable to fetch all transactions", err);
     res.status(500).json({ status: false, msg: "Server Error" });
   }
 };

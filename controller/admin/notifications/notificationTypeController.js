@@ -1,4 +1,5 @@
 
+const logger = require("../../../logger");
 const NotificationType = require("../../../models/admin/notifications/notificationType");
 
 // Add type
@@ -11,7 +12,7 @@ exports.addType = async (req, res) => {
     await type.save();
     res.status(201).json({ success: true, message: "Type created", data: type });
   } catch (err) {
-    console.error(err);
+    logger.error("Unable to add type", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -30,7 +31,7 @@ exports.getTypes = async (req, res) => {
 
     res.status(200).json({ success: true, data: types });
   } catch (err) {
-    console.error(err);
+    logger.error("Unable to get types", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -72,7 +73,7 @@ exports.updateType = async (req, res) => {
       data: updatedType,
     });
   } catch (err) {
-    console.error(err);
+    logger.error("Unable to update type", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };

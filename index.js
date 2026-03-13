@@ -103,7 +103,7 @@ app.use(express.json());
 
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-    console.error(err);
+    logger.error("Malformed JSON in request body", err);
     return res.status(400).send({ message: "Malformed JSON in request body" });
   }
   next();

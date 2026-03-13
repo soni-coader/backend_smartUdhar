@@ -1,4 +1,5 @@
 // controllers/ExpenseController.js
+const logger = require("../../../logger");
 const Expense = require("../../../models/store/expense/expense");
 
 const getAllExpenses = async (req, res) => {
@@ -51,7 +52,7 @@ const getAllExpenses = async (req, res) => {
       expenses: formatted,
     });
   } catch (error) {
-    console.error("Error fetching expenses:", error);
+    logger.error("Error fetching expenses:", error);
     return res.status(500).json({
       success: false,
       message: "Server error while fetching expenses",

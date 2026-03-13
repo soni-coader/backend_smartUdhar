@@ -1,4 +1,5 @@
 // controllers/staffController.js
+const logger = require("../../../logger");
 const StoreStaff = require("../../../models/store/staff/storeStaffModel");
 
 const getAllStaff = async (req, res) => {
@@ -52,7 +53,7 @@ const getAllStaff = async (req, res) => {
       staff: formatted,
     });
   } catch (error) {
-    console.error("Error fetching staff:", error);
+    logger.error("Unable to fetch staff list", error);
     return res.status(500).json({
       success: false,
       message: "Server error while fetching staff",

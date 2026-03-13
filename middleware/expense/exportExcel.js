@@ -1,4 +1,5 @@
 const ExcelJS = require("exceljs");
+const logger = require("../../logger");
 
 const exportToExcel = async (req, res, next) => {
   try {
@@ -50,7 +51,7 @@ const exportToExcel = async (req, res, next) => {
     await workbook.xlsx.write(res);
     res.end();
   } catch (error) {
-    console.error("Export error:", error);
+    logger.error("Export error:", error);
     res.status(500).json({
       success: false,
       message: "Error exporting data",

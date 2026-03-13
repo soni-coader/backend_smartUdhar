@@ -3,6 +3,7 @@ const path = require("path");
 const fs = require("fs");
 const moment = require("moment-timezone");
 const Profile = require("../../models/store/profile/profile");
+const logger = require("../../logger");
 
 const uploadDir = path.join(__dirname, "../../assets/uploadProfileImage");
 
@@ -76,7 +77,7 @@ const updateProfileImage = async (req, res, next) => {
 
       next();
     } catch (error) {
-      console.error("Error in updateProfileImage middleware:", error);
+      logger.error("Error in updateProfileImage middleware:", error);
       return res.status(500).json({
         status: "error",
         message: "Image processing failed",

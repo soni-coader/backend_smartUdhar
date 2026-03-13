@@ -1,4 +1,5 @@
 // controllers/productController.js
+const logger = require("../../../logger");
 const Product = require("../../../models/store/product/product");
 
 const getAllProducts = async (req, res) => {
@@ -57,7 +58,7 @@ const getAllProducts = async (req, res) => {
       products: formatted,
     });
   } catch (error) {
-    console.error("Error fetching products:", error);
+    logger.error("Unable to fetch products list", error);
     return res.status(500).json({
       success: false,
       message: "Server error while fetching products",

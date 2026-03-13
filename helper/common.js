@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const jwt_secret = process.env.JWT_TOKEN_SECRET;
 const Store = require("../models/store/auth/store");
+const logger = require("../logger");
 
 exports.tokenmiddleware = async (req, res, next) => {
   try {
@@ -54,7 +55,7 @@ exports.tokenmiddleware = async (req, res, next) => {
 
     next();
   } catch (err) {
-    console.error("JWT Verification Error:", err.message);
+    logger.error("Unable to verify token", err.message);
 
     if (err.name === "TokenExpiredError") {
       return res.status(401).send("token expired");

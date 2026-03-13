@@ -1,3 +1,4 @@
+const logger = require("../../../logger");
 const Notification = require("../../../models/admin/notifications/notifications"); // adjust path if needed
 const moment = require("moment-timezone");
 
@@ -30,7 +31,7 @@ exports.sendNotification = async (req, res) => {
       .status(201)
       .json({ success: true, message: "Notification sent successfully", data: notification });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to send notification", error);
     res.status(500).json({ success: false, message: "Server Error" });
   }
 };
@@ -49,7 +50,7 @@ exports.getNotifications = async (req, res) => {
 
     res.status(200).json({ success: true, count: formatted.length, data: formatted });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to get notifications", error);
     res.status(500).json({ success: false, message: "Server Error" });
   }
 };
@@ -66,7 +67,7 @@ exports.deleteNotification = async (req, res) => {
 
     res.status(200).json({ success: true, message: "Notification deleted successfully" });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to delete notification", error);
     res.status(500).json({ success: false, message: "Server Error" });
   }
 };

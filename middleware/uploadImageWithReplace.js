@@ -2,6 +2,7 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const Product = require("../models/store/product/product"); // Adjust path as needed
+const logger = require("../logger");
 
 // Configure storage
 const storage = multer.diskStorage({
@@ -61,7 +62,7 @@ const uploadImageWithReplace = (fieldName) => {
               if (fs.existsSync(oldImagePath)) fs.unlinkSync(oldImagePath);
             }
           } catch (error) {
-            console.warn("Error deleting old image:", error.message);
+            logger.warn("Error deleting old image:", error.message);
           }
         }
 

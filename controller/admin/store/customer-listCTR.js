@@ -1,4 +1,5 @@
 // controllers/customerController.js
+const logger = require("../../../logger");
 const Customer = require("../../../models/store/customer/customer");
 
 const getAllCustomers = async (req, res) => {
@@ -52,7 +53,7 @@ const getAllCustomers = async (req, res) => {
       customers: formatted,
     });
   } catch (error) {
-    console.error("Error fetching customers:", error);
+    logger.error("Error fetching customers:", error);
     return res.status(500).json({
       success: false,
       message: "Server error while fetching customers",

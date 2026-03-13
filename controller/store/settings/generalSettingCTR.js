@@ -6,7 +6,7 @@ exports.createGeneralSettings = async (req, res) => {
     const data = await GeneralSettings.create(req.body);
     res.status(201).json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
@@ -23,7 +23,7 @@ exports.updateGeneralSettings = async (req, res) => {
     }
     res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
@@ -36,7 +36,7 @@ exports.findGeneralSettingsById = async (req, res) => {
     }
     res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
@@ -50,7 +50,7 @@ exports.findGeneralAllSettings = async (req, res) => {
 
     res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
@@ -65,6 +65,6 @@ exports.deleteGeneralSettingsById = async (req, res) => {
     }
     res.json({ success: true, message: "Deleted successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };

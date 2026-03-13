@@ -18,6 +18,7 @@ const mongoose = require("mongoose");
 const ExcelJS = require("exceljs"); // Ensure you have exceljs installed for exporting to Excel
 const PDFDocument = require("pdfkit");
 const moment = require("moment-timezone");
+const logger = require("../../../logger");
 
 // Create Product
 const createProduct = async (req, res) => {
@@ -91,7 +92,7 @@ const createProduct = async (req, res) => {
       product: savedProduct,
     });
   } catch (error) {
-    console.error("Error creating product:", error);
+    logger.error("Error creating product:", error);
     res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
@@ -149,7 +150,7 @@ const updateProduct = async (req, res) => {
       product: updated,
     });
   } catch (error) {
-    console.error("Error updating product:", error);
+    logger.error("Error updating product:", error);
     res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
@@ -181,7 +182,7 @@ const getProductHistory = async (req, res) => {
       history,
     });
   } catch (error) {
-    console.error("Error fetching product history:", error);
+    logger.error("Error fetching product history:", error);
     res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
@@ -249,7 +250,7 @@ const deleteProduct = async (req, res) => {
     await session.abortTransaction();
     session.endSession();
 
-    console.error("Transaction Error:", error);
+    logger.error("Transaction Error:", error);
 
     return res.status(500).json({
       success: false,
@@ -289,7 +290,7 @@ const findProductById = async (req, res) => {
 
     res.status(200).json({ success: true, product });
   } catch (error) {
-    console.error("Error finding product:", error);
+    logger.error("Error finding product:", error);
     res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
@@ -341,7 +342,7 @@ const getAllProducts = async (req, res) => {
       products,
     });
   } catch (error) {
-    console.error("Error fetching products:", error);
+    logger.error("Error fetching products:", error);
     res.status(500).json({
       success: false,
       message: "Internal Server Error",
@@ -383,7 +384,7 @@ const searchProducts = async (req, res) => {
       products,
     });
   } catch (error) {
-    console.error("Error searching products:", error);
+    logger.error("Error searching products:", error);
     res.status(500).json({ success: false, message: "Internal Server Error", error });
   }
 };
@@ -397,7 +398,7 @@ const uploadExcelData = async (req, res) => {
       data: req.excelData,
     });
   } catch (error) {
-    console.error("Insert Error:", error);
+    logger.error("Insert Error:", error);
     res.status(500).json({ error: "Failed to insert data" });
   }
 };
@@ -460,7 +461,7 @@ const exportProductsToExcel = async (req, res) => {
     await workbook.xlsx.write(res);
     res.end();
   } catch (error) {
-    console.error("Export failed:", error);
+    logger.error("Export failed:", error);
     res.status(500).json({ message: "Failed to export products", error });
   }
 };
@@ -577,7 +578,7 @@ const exportProductsToPDF = async (req, res) => {
 
     doc.end();
   } catch (error) {
-    console.error("PDF export failed:", error);
+    logger.error("PDF export failed:", error);
     res.status(500).json({ message: "Failed to export products to PDF", error });
   }
 };

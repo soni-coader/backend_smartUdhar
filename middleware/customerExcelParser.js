@@ -4,6 +4,7 @@ const path = require("path");
 const mime = require("mime-types");
 const models = require("../utils/schemaMap");
 const { NodeClam } = require("clamscan");
+const logger = require("../logger");
 
 module.exports = async function customerExcelParser(req, res, next) {
   try {
@@ -47,7 +48,7 @@ module.exports = async function customerExcelParser(req, res, next) {
         return res.status(400).json({ error: "File contains a virus.", viruses });
       }
     } catch (scanErr) {
-      console.warn("⚠️ ClamAV scan skipped or not configured properly:", scanErr.message);
+      logger.warn("⚠️ ClamAV scan skipped or not configured properly:", scanErr.message);
     }
 
     // ✅ Limit file size (max 5MB)
@@ -132,7 +133,7 @@ module.exports = async function customerExcelParser(req, res, next) {
 
     next();
   } catch (error) {
-    console.error("Excel Parse Error:", error);
+    logger.error("Excel Parse Error:", error);
     res.status(500).json({ error: "Failed to parse Excel/CSV file." });
   }
 };

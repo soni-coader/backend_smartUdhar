@@ -7,6 +7,7 @@ const Invoice = require("../../../models/store/invoice/invoice");
 const SmartScoreSnapShot = require("../../../models/store/creditScore/smartScoreSnapShot");
 const udharMonthly = require("../../../models/store/invoice/udharMonthly");
 const ShopScoreSnapShot = require("../../../models/store/creditScore/shopScoreSnapShot");
+const logger = require("../../../logger");
 // import frequency table
 
 // creating global object for smart score calculation
@@ -563,16 +564,7 @@ async function upsertUdharMonthly(
   trxType = "debt",
   createdAt
 ) {
-  console.log(
-    customer_id,
-    store_id,
-    storeProfile_id,
-    monthlyAmount,
-    monthlyPaidAmount,
-    trxType
-  );
-
-
+ 
   const { frameId, startDate } = getAnchoredFrame(
     moment().tz("Asia/Kolkata")
   );
@@ -885,7 +877,7 @@ async function TimelyPayment(customer_id, store_id, storeProfile_id, prevSnap) {
   );
 
 
-  console.log("Rolling At timelypayment");
+
   const previousScore = prevSnap
     ? prevSnap.timelyScore
     : SmartScoreSnapShotDefualtValues.timelyScore;
@@ -966,7 +958,7 @@ async function fetchFrequencyInvoiceData(customer_id, store_id, storeProfile_id,
     0,
     (earnPoint / (frequencyData.length * 20)) * 120
   );
-  console.log("Rolling At frequency");
+  // console.log("Rolling At frequency");
   const finalScore = (previousScore * 0.7) + (rawScore * 0.3);
 
   return { earnPoint, rawScore, finalScore };
@@ -993,7 +985,7 @@ async function paidVsPendingScore(prevSnap, customer, prevUdhar) {
   else if (ratio >= 0.5) rawScore = 40 + ((ratio - 0.5) / 0.3) * 29;
   else rawScore = (ratio / 0.5) * 39;
 
-  console.log("Rolling At paidvspending");
+  // console.log("Rolling At paidvspending");
   const previousScore = prevSnap
     ? prevSnap.ratioScore
     : SmartScoreSnapShotDefualtValues.ratioScore;
@@ -1042,7 +1034,7 @@ async function relationDurationScore(customer, prevSnap, hasPrevActivity,prevUdh
   else if (months >= 1) basePoints = 10;
 
   const rawScore = Math.min(basePoints, 60);
-  console.log("Rolling At relationship Duration");
+  // console.log("Rolling At relationship Duration");
   const previousScore = prevSnap
     ? prevSnap.durationScore
     : SmartScoreSnapShotDefualtValues.durationScore;
@@ -1082,7 +1074,7 @@ async function shopOwnerReviewScore(customer, prevSnap, prevUdhar) {
     ? prevSnap.reviewScore
     : SmartScoreSnapShotDefualtValues.reviewScore;
 
-  console.log("Rolling At shopowner");
+  // console.log("Rolling At shopowner");
     
   const finalScore = prevSnap
     ? (previousScore * 0.7) + (rawScore * 0.3)
@@ -1219,7 +1211,7 @@ async function calculateSmartScoreForCustomer(customer_id, store_id, storeProfil
 // Calculate smart score for ALL customers (called by cron job on 28th)
 // Uses cursor-based streaming for memory efficiency with large datasets
 async function calculateAllCustomersSmartScore() {
-  console.log("📊 Starting Smart Score calculation for all customers...");
+  // console.log("📊 Starting Smart Score calculation for all customers...");
   
   let successCount = 0;
   let errorCount = 0;
@@ -1242,15 +1234,15 @@ async function calculateAllCustomersSmartScore() {
       
       // Log progress every 100 customers
       if (totalCount % 100 === 0) {
-        console.log(`📈 Progress: ${totalCount} customers processed...`);
+        logger.info(`📈 Progress: ${totalCount} customers processed...`);
       }
     } catch (err) {
       errorCount++;
-      console.error(`❌ Error calculating score for customer ${customer._id}:`, err.message);
+      logger.error(`❌ Error calculating score for customer ${customer._id}:`, err.message);
     }
   }
   
-  console.log(`✅ Smart Score calculation completed. Success: ${successCount}, Errors: ${errorCount}, Total: ${totalCount}`);
+  // console.log(`✅ Smart Score calculation completed. Success: ${successCount}, Errors: ${errorCount}, Total: ${totalCount}`);
   return { successCount, errorCount, totalCustomers: totalCount };
 }
 

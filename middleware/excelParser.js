@@ -3,6 +3,7 @@ const path = require("path");
 const fs = require("fs/promises");
 const models = require("../utils/schemaMap");
 const { NodeClam } = require("clamscan");
+const logger = require("../logger");
 
 module.exports = async function excelParser(req, res, next) {
   try {
@@ -53,7 +54,7 @@ module.exports = async function excelParser(req, res, next) {
         return res.status(400).json({ error: "Infected file detected", viruses });
       }
     } catch (scanErr) {
-      console.warn("⚠️ Virus scan skipped:", scanErr.message);
+      logger.warn("⚠️ Virus scan skipped:", scanErr.message);
     }
 
     // ✅ 4. Read the Excel/CSV safely
@@ -120,7 +121,7 @@ module.exports = async function excelParser(req, res, next) {
     next();
 
   } catch (error) {
-    console.error("Excel Parse Error:", error);
+    logger.error("Excel Parse Error:", error);
     return res.status(500).json({ error: "Failed to parse Excel/CSV file" });
   }
 };

@@ -1,4 +1,5 @@
 // controllers/invoiceController.js
+const logger = require("../../../logger");
 const Invoice = require("../../../models/store/invoice/invoice");
 
 const getAllInvoices = async (req, res) => {
@@ -79,7 +80,7 @@ const getAllInvoices = async (req, res) => {
       invoices: formatted,
     });
   } catch (error) {
-    console.error("Error fetching invoices:", error);
+    logger.error("Unable to fetch invoices list", error);
     return res.status(500).json({
       success: false,
       message: "Server error while fetching invoices",

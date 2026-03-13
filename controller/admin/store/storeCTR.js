@@ -1,6 +1,7 @@
 // Create Invoice
 const mongoose = require("mongoose");
 const path = require("path");
+const logger = require("../../../logger");
 
  
 const Store = require(path.join(__dirname, "../../../models/store/auth/store"));
@@ -34,7 +35,7 @@ const StoreList = async (req, res) => {
       data: storeList,
     });
   } catch (error) {
-    console.error("Dashboard Export Error:", error);
+    logger.error("Unable to fetch store list", error);
     res.status(500).json({ status: "error", message: "Internal Server Error" });
   }
 };

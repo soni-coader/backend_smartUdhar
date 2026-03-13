@@ -1,3 +1,4 @@
+const logger = require('../../logger');
 const razorpayService = require('./razorpay');
 
 /**
@@ -28,7 +29,7 @@ async function createOrder(req, res) {
 
     res.json(order);
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to create order", error);
     res.status(500).send('Error creating order');
   }
 }
@@ -55,13 +56,13 @@ function verifyPayment(req, res) {
         razorpayService.writeData(orders);
       }
       res.status(200).json({ status: 'ok' });
-      console.log('Payment verification successful');
+      logger.info('Payment verification successful');
     } else {
       res.status(400).json({ status: 'verification_failed' });
-      console.log('Payment verification failed');
+      logger.error('Payment verification failed');
     }
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to verify payment", error);
     res.status(500).json({ status: 'error', message: 'Error verifying payment' });
   }
 }

@@ -33,7 +33,7 @@
 | Issue | Short description |
 |------|-------------------|
 | **Heavy use of `console.log/error`** | Many files log with `console.*` instead of the project logger; inconsistent and harder to control in production. |
-| **Inconsistent error responses** | Some handlers return `{ message }`, others `{ error: error.message }` or include `error`; no standard error shape. |
+| **Inconsistent error responses** | Some handlers return `{ message }`, others `{ error: "service not available"}` or include `error`; no standard error shape. |
 | **Unused dependency** | `index.js` requires `axios` but doesn’t use it. |
 | **Duplicate root route** | Both `app.get("/")` and `app.get('/')` are defined; duplicate and can be confusing. |
 

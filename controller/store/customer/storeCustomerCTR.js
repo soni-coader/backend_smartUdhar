@@ -9,6 +9,7 @@ const XLSX = require("xlsx");
 const moment = require("moment-timezone");
 const { getAnchoredFrame, syncVendorScoreUdharMonthly } = require("../creditScore/smarScoreCTR");
 const { getActiveSubscription } = require("../subscription/subscriptionCTR");
+const logger = require("../../../logger");
 
 const FREE_PLAN_CUSTOMER_LIMIT = 100;
 
@@ -96,7 +97,7 @@ const createCustomer = async (req, res) => {
       customer,
     });
   } catch (error) {
-    console.error("Error creating customer:", error);
+    logger.error("Unable to create customer", error);
     return res
       .status(500)
       .json({ success: false, message: "Internal Server Error" });
@@ -154,7 +155,7 @@ const updateCustomer = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Update customer error:", error);
+    logger.error("Unable to update customer", error);
     return res.status(500).json({
       success: false,
       message: "Server error",
@@ -200,7 +201,7 @@ const deleteCustomer = async (req, res) => {
       customer: deletedCustomer,
     });
   } catch (error) {
-    console.error("Error deleting customer:", error);
+    logger.error("Unable to delete customer", error);
     res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
@@ -224,7 +225,7 @@ const findCustomerById = async (req, res) => {
 
     res.status(200).json({ success: true, customer });
   } catch (error) {
-    console.error("Error finding customer:", error);
+    logger.error("Unable to find customer", error);
     res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
@@ -271,7 +272,7 @@ const getAllCustomers = async (req, res) => {
       customers,
     });
   } catch (error) {
-    console.error("Error fetching customers:", error);
+    logger.error("Unable to fetch customers", error);
     res.status(500).json({
       success: false,
       message: "Internal Server Error",
@@ -306,7 +307,7 @@ const uploadExcelData = async (req, res) => {
       data: req.excelData,
     });
   } catch (error) {
-    console.error("Insert Error:", error);
+    logger.error("Unable to insert data", error);
     res.status(500).json({ error: "Failed to insert data" });
   }
 };
@@ -370,7 +371,7 @@ const exportCustomersToExcel = async (req, res) => {
 
     res.send(buffer);
   } catch (error) {
-    console.error("Export error:", error);
+    logger.error("Unable to export customers to excel", error);
     res.status(500).send("Server error");
   }
 };

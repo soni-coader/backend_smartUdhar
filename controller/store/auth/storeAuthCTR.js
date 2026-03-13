@@ -9,6 +9,7 @@ const REFRESH_JWT_TOKEN_SECRET = process.env.REFRESH_JWT_TOKEN_SECRET;
 const moment = require("moment-timezone");
 const { log } = require("console");
 const sendWhatsappOTP = require("../../../utils/sendWhatsappOTP");
+const logger = require("../../../logger");
 // helper function to generate tokens
 const generateTokens = (store) => {
 
@@ -75,7 +76,7 @@ const storeRegistration = async (req, res) => {
       store: { id: newStore._id, email: newStore.email },
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to register store", error);
     return res.status(500).json({
       status: "failed",
       message: "Unable to Register, please try again later",
@@ -154,7 +155,7 @@ const storeVerificationByMobileOTP = async (req, res) => {
       refreshToken,
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to verify mobile OTP", error);
     return res.status(500).json({
       status: "failed",
       message: "Unable to Verify Mobile OTP, please try again later",
@@ -213,7 +214,7 @@ const storeLoginOTP = async (req, res) => {
     });
 
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to send mobile OTP", error);
     return res.status(500).json({
       status: "failed",
       message: "Unable to Send Mobile OTP, please try again later",
@@ -277,7 +278,7 @@ const storeLoginVerified = async (req, res) => {
       storeProfile_id: store.storeProfile_id,
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to login", error);
     return res
       .status(500)
       .json({ status: "failed", message: "Unable to login" });
@@ -294,7 +295,7 @@ const refreshAccessToken = async (req, res) => {
 
     const decoded = jwt.verify(refreshToken, REFRESH_JWT_TOKEN_SECRET);
  
-    const store = await storeModel.findById({ _id: decoded._id });
+    const store = await storeModel.findById(decoded._id);
     // console.log(store);
     // console.log("client Refresh Token coming : ",refreshToken);
     if (!store) {
@@ -315,7 +316,7 @@ const refreshAccessToken = async (req, res) => {
 
     return res.json({ accessToken, refreshToken });
   } catch (err) {
-    console.error(err);
+    logger.error("Unable to refresh access token", err);
     return res.status(403).json({ message: "Invalid or expired refresh token" });
   }
 };
@@ -323,14 +324,14 @@ const refreshAccessToken = async (req, res) => {
 
 const storeProfile = async (req, res) => {
   try {
-    const store = await storeModel.findById({ id: req.store_id });
+    const store = await storeModel.findById(req.store_id);
     return res.status(200).json({
       status: "success",
       message: "Data fetch successful",
       store,
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to get store profile", error);
     return res
       .status(500)
       .json({ status: "failed", message: "Unable to get store profile" });
@@ -348,7 +349,7 @@ const storeProfileByNumber = async (req, res) => {
     });
 
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to get store profile", error);
     return res
       .status(500)
       .json({ status: "failed", message: "Unable to get store profile1 " });
@@ -359,7 +360,7 @@ const storeProfileByNumber = async (req, res) => {
 const storeLogout = async (req, res) => {
   try {
     // or get from req.store_id
-    const store = await storeModel.findById({ _id: req.store_id });
+    const store = await storeModel.findById(req.store_id);
     if (!store) return res.status(404).json({ message: "User not found" });
 
     store.refreshToken = null; // remove stored refresh token
@@ -403,7 +404,7 @@ const updateStore = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Error updating store:", error);
+    logger.error("Unable to update store", error);
     res.status(500).json({
       success: false,
       message: "Internal server error",

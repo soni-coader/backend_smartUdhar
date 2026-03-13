@@ -43,7 +43,7 @@ const createExpense = async (req, res) => {
 
     res.status(201).json({ success: true, data: newExpense });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
@@ -146,7 +146,7 @@ const updateExpense = async (req, res) => {
 
     res.status(200).json({ success: true, data: updatedExpense });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 

@@ -6,6 +6,7 @@ const jwt = require("jsonwebtoken");
 const jwt_secret = process.env.JWT_TOKEN_SECRET;
 
 const moment = require("moment-timezone");
+const logger = require("../../../logger");
 
 
  
@@ -52,8 +53,8 @@ const adminLoginOTP = async (req, res) => {
     });
 
 
-  } catch (error) {
-    console.error(error);
+  } catch (error) { 
+    logger.error("Unable to Verify Mobile OTP, please try again later", error);
     return res.status(500).json({
       status: "failed",
       message: "Unable to Verify Mobile OTP, please try again later",
@@ -96,7 +97,7 @@ const adminLoginVerified = async (req, res) => {
       store_id: store._id,
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to login", error);
     return res
       .status(500)
       .json({ status: "failed", message: "Unable to login" });
@@ -112,7 +113,7 @@ const adminProfile = async (req, res) => {
       store,
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to get store profile", error);
     return res
       .status(500)
       .json({ status: "failed", message: "Unable to get store profile" });
@@ -154,7 +155,7 @@ const adminUpdateProfile = async (req, res) => {
       store,
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to update profile", error);
     return res.status(500).json({ status: "failed", message: "Unable to update profile" });
   }
 };
@@ -168,7 +169,7 @@ const adminLogout = async (req, res) => {
       message: "Logout successful (client should clear token)",
     });
   } catch (error) {
-    console.error(error);
+    logger.error("Unable to logout", error);
     return res
       .status(500)
       .json({ status: "failed", message: "Unable to logout" });

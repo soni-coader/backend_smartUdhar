@@ -11,11 +11,11 @@ const transporter = nodemailer.createTransport({
 });
 
 transporter.sendEMail = function (mailRequest) {
-  console.log(mailRequest, "=-==-=-=-mailRequest-=-=");
+  // console.log(mailRequest, "=-==-=-=-mailRequest-=-=");
   return new Promise(function (resolve, reject) {
     transporter.sendMail(mailRequest, (error, info) => {
-      console.log(error, "=-==-=-=-errorerrorerror-=-=");
-      console.log(info, "=-==-=-=-infoinfoinfo-=-=");
+      // console.log(error, "=-==-=-=-errorerrorerror-=-=");
+      // console.log(info, "=-==-=-=-infoinfoinfo-=-=");
 
       if (error) {
         reject(error);

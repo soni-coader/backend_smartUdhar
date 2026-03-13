@@ -7,6 +7,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const logger = require('../logger');
 
 const fingerprintParam = `      - in: header
         name: x-device-fingerprint
@@ -116,14 +117,14 @@ function addFingerprintToRoute(content) {
 }
 
 // Process all files
-console.log('Updating routes with device fingerprint parameter...\n');
+logger.info('Updating routes with device fingerprint parameter...\n');
 
 let totalUpdated = 0;
 filesToUpdate.forEach(filePath => {
   const fullPath = path.join(__dirname, '..', filePath);
   
   if (!fs.existsSync(fullPath)) {
-    console.log(`⚠️  File not found: ${filePath}`);
+    logger.warn(`⚠️  File not found: ${filePath}`);
     return;
   }
 
@@ -132,7 +133,7 @@ filesToUpdate.forEach(filePath => {
     
     // Check if file has protected routes
     if (!content.includes('bearerAuth') || !content.includes('common.tokenmiddleware')) {
-      console.log(`⏭️  Skipping: ${filePath} (no protected routes)`);
+      logger.warn(`⏭️  Skipping: ${filePath} (no protected routes)`);
       return;
     }
 
@@ -140,17 +141,17 @@ filesToUpdate.forEach(filePath => {
     
     if (modified) {
       fs.writeFileSync(fullPath, updatedContent, 'utf8');
-      console.log(`✅ Updated: ${filePath}`);
+      logger.info(`✅ Updated: ${filePath}`);
       totalUpdated++;
     } else {
-      console.log(`✓ Already updated: ${filePath}`);
+      logger.info(`✓ Already updated: ${filePath}`);
     }
   } catch (error) {
-    console.error(`❌ Error processing ${filePath}:`, error.message);
+    logger.error(`❌ Error processing ${filePath}:`, error.message);
   }
 });
 
-console.log(`\n✅ Total files updated: ${totalUpdated}`);
-console.log('\n⚠️  Note: Please review the changes and test the routes to ensure everything works correctly.');
-console.log('⚠️  Some routes may need manual adjustment due to different formatting patterns.');
+logger.info(`\n✅ Total files updated: ${totalUpdated}`);
+logger.info('\n⚠️  Note: Please review the changes and test the routes to ensure everything works correctly.');
+logger.info('⚠️  Some routes may need manual adjustment due to different formatting patterns.');
 

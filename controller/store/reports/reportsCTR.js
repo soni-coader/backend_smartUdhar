@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const path = require("path");
 const moment = require("moment-timezone");
+const logger = require("../../../logger");
 const Invoice = require(path.join(
     __dirname,
     "../../../models/store/invoice/invoice"
@@ -67,7 +68,7 @@ const fetchReports = async (req, res) => {
             
         });
     } catch (error) {
-        console.error("Dashboard Export Error:", error);
+        logger.error("Unable to fetch reports", error);
         res.status(500).json({ status: "error", message: "Internal Server Error" });
     }
 };

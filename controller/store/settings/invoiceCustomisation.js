@@ -10,7 +10,7 @@ exports.createInvoiceTemplateSettings = async (req, res) => {
     const data = await InvoiceTemplateSettings.create(req.body);
     res.status(201).json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
@@ -27,7 +27,7 @@ exports.updateInvoiceTemplateSettings = async (req, res) => {
     }
     res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
@@ -40,14 +40,14 @@ exports.findInvoiceTemplateSettingsById = async (req, res) => {
     }
     res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
 exports.findInvoiceTemplateSettingsByAll = async (req, res) => {
   try {
     const { store_id, storeProfile_id } = req.params;
-    console.log(store_id, storeProfile_id);
+    
     const data = await InvoiceTemplateSettings.find({ store_id, storeProfile_id });
     
     if (!data) {
@@ -56,7 +56,7 @@ exports.findInvoiceTemplateSettingsByAll = async (req, res) => {
     res.json({ success: true, data });
   }
   catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };
 
@@ -70,6 +70,6 @@ exports.deleteInvoiceTemplateSettingsById = async (req, res) => {
     }
     res.json({ success: true, message: "Deleted successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "service not available"});
   }
 };

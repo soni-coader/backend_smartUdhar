@@ -3,6 +3,7 @@ const path = require("path");
 const fs = require("fs");
 const moment = require("moment-timezone");
 const InvoiceTemplateSettings = require("../../models/store/settings/invoiceCustomisation");
+const logger = require("../../logger");
 
 const uploadDir = path.join(__dirname, "../../assets/UsersImages");
 
@@ -75,7 +76,7 @@ const updateBusinessLogo = async (req, res, next) => {
 
       next();
     } catch (error) {
-      console.error("Error in updateBusinessLogo middleware:", error);
+      logger.error("Error in updateBusinessLogo middleware:", error);
       return res.status(500).json({
         status: "error",
         message: "Image processing failed",

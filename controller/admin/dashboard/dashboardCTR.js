@@ -129,7 +129,7 @@ const dashboardExport = async (req, res) => {
       data: invoices,
     });
   } catch (error) {
-    console.error("Dashboard Export Error:", error);
+    logger.error("Dashboard Export Error:", error);
     res.status(500).json({ status: "error", message: "Internal Server Error" });
   }
 };

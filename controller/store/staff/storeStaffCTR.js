@@ -3,6 +3,7 @@ const path = require("path");
 const StoreStaff = require(path.join(__dirname, "../../../models/store/staff/storeStaffModel"));
 
 const moment = require("moment-timezone");
+const logger = require("../../../logger");
 
 // @desc    Create staff
 // @route   POST /store-staff/create
@@ -86,7 +87,7 @@ const getAllStaff = async (req, res) => {
       staff: staffList,
     });
   } catch (error) {
-    console.error("Error fetching staff:", error);
+    logger.error("Unable to fetch all staff", error);
     res.status(500).json({
       success: false,
       message: "Server error",
@@ -116,7 +117,7 @@ const deleteStaff = async (req, res) => {
   } catch (error) {
     res
       .status(500)
-      .json({ success: false, message: "Server error", error: error.message });
+      .json({ success: false, message: "Server error", error: "service not available"});
   }
 };
 
@@ -146,7 +147,7 @@ const updateStaff = async (req, res) => {
   } catch (error) {
     res
       .status(500)
-      .json({ success: false, message: "Server error", error: error.message });
+      .json({ success: false, message: "Server error", error: "service not available"});
   }
 };
 
@@ -168,7 +169,7 @@ const findStaffById = async (req, res) => {
   } catch (error) {
     res
       .status(500)
-      .json({ success: false, message: "Server error", error: error.message });
+      .json({ success: false, message: "Server error", error: "service not available"});
   }
 };
 

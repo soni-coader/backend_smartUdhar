@@ -2,6 +2,7 @@ const path = require("path");
 const Profile = require(path.join(__dirname, "../../../models/store/profile/profile"));
 
 const moment = require("moment-timezone");
+const logger = require("../../../logger");
 
 // Create Profile
 const createProfile = async (req, res) => {
@@ -90,7 +91,7 @@ const createProfile = async (req, res) => {
       data: newProfile,
     });
   } catch (error) {
-    console.error("Error creating profile:", error);
+    logger.error("Unable to create profile", error);
     return res
       .status(500)
       .json({ status: "error", message: "Internal server error" });
@@ -164,7 +165,7 @@ const updateProfile = async (req, res) => {
       data: updatedProfile,
     });
   } catch (error) {
-    console.error("Error updating profile:", error);
+    logger.error("Unable to update profile", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",
@@ -181,10 +182,10 @@ const resetTodayCollection = async () => {
       { runValidators: true }
     );
 
-    console.log(`✅ Reset ${result.modifiedCount} profiles.`);
+    logger.info(`✅ Reset ${result.modifiedCount} profiles.`);
     return result;
   } catch (err) {
-    console.error("❌ Error resetting today_collection:", err);
+    logger.error("Unable to reset today collection", err);
     throw err;
   }
 };
@@ -207,7 +208,7 @@ const updateTodayAmount = async (req, res) => {
       data: result,
     });
   } catch (err) {
-    console.error("Error resetting today_collection:", err);
+    logger.error("Unable to reset today collection", err);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",
@@ -245,7 +246,7 @@ const findProfileById = async (req, res) => {
       data: profile,
     });
   } catch (error) {
-    console.error("Error finding profile:", error);
+    logger.error("Unable to find profile", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",
@@ -304,7 +305,7 @@ const findAllProfiles = async (req, res) => {
       data: profiles, // keep response array name as "data"
     });
   } catch (error) {
-    console.error("Error fetching profiles:", error);
+    logger.error("Unable to fetch profiles", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",
@@ -350,7 +351,7 @@ const deleteProfileById = async (req, res) => {
       data: deletedProfile,
     });
   } catch (error) {
-    console.error("Error deleting profile:", error);
+    logger.error("Unable to delete profile", error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",

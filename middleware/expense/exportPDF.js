@@ -1,4 +1,5 @@
 const PDFDocument = require("pdfkit-table");
+const logger = require("../../logger");
 
 const exportToPDF = async (req, res, next) => {
   try {
@@ -60,7 +61,7 @@ const exportToPDF = async (req, res, next) => {
 
     doc.end();
   } catch (error) {
-    console.error("Export PDF error:", error);
+    logger.error("Export PDF error:", error);
     res.status(500).json({
       success: false,
       message: "Error exporting PDF",
