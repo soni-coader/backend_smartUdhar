@@ -79,7 +79,7 @@ const storeRegistration = async (req, res) => {
     return res.status(500).json({
       status: "failed",
       message: "Unable to Register, please try again later",
-      error: error.message,
+      error: "Service not working",
     });
   }
 };
@@ -407,7 +407,7 @@ const updateStore = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Internal server error",
-      error: error.message,
+      error: "Service not working",
     });
   }
 };

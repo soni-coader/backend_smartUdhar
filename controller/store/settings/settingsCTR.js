@@ -23,7 +23,7 @@ const createBankDetail = async (req, res) => {
   } catch (error) {
     res.status(400).json({
       status: "error",
-      message: error.message,
+      message: "Service not working",
     });
   }
 };
@@ -47,7 +47,7 @@ const findBankDetailById = async (req, res) => {
   } catch (error) {
     res.status(400).json({
       status: "error",
-      message: error.message,
+      message: "Service not working",
     });
   }
 };
@@ -71,7 +71,7 @@ const findBankDetailByAll = async (req, res) => {
   } catch (error) {
     res.status(400).json({
       status: "error",
-      message: error.message,
+      message: "Service not working",
     });
   }
 };
@@ -100,7 +100,7 @@ const updateBankDetail = async (req, res) => {
   } catch (error) {
     res.status(400).json({
       status: "error",
-      message: error.message,
+      message: "Service not working",
     });
   }
 };
@@ -124,7 +124,7 @@ const deleteBankDetailById = async (req, res) => {
   } catch (error) {
     res.status(400).json({
       status: "error",
-      message: error.message,
+      message: "Service not working",
     });
   }
 };
