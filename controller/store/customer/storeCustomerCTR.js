@@ -57,16 +57,16 @@ const createCustomer = async (req, res) => {
     }
 
     // Free plan: max 100 customers. If no active subscription, enforce limit.
-    const activeSub = await getActiveSubscription(store_id);
-    if (!activeSub) {
-      const customerCount = await Customer.countDocuments({ store_id });
-      if (customerCount >= FREE_PLAN_CUSTOMER_LIMIT) {
-        return res.status(403).json({
-          success: false,
-          message: `Free plan limit (${FREE_PLAN_CUSTOMER_LIMIT} customers) reached. Upgrade to add more.`,
-        });
-      }
-    }
+    // const activeSub = await getActiveSubscription(store_id);
+    // if (!activeSub) {
+    //   const customerCount = await Customer.countDocuments({ store_id });
+    //   if (customerCount >= FREE_PLAN_CUSTOMER_LIMIT) {
+    //     return res.status(403).json({
+    //       success: false,
+    //       message: `Free plan limit (${FREE_PLAN_CUSTOMER_LIMIT} customers) reached. Upgrade to add more.`,
+    //     });
+    //   }
+    // }
 
     const customer = new Customer({
       name,
