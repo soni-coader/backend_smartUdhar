@@ -10,12 +10,13 @@ if (process.env.NODE_ENV === 'test') {
   });
 } else {
   const LokiTransport = require("winston-loki");
+  const lokiHost = process.env.LOKI_HOST || "http://127.0.0.1:3100";
   const options = {
     transports: [
       new LokiTransport({
-        host: "http://127.0.0.1:3100"
+        host: lokiHost
       })
-    ] 
+    ]
   };
   logger = createLogger(options);
 }
