@@ -147,7 +147,12 @@ const storeVerificationByMobileOTP = async (req, res) => {
     mobileStore.refreshToken = refreshToken;
     mobileStore.deviceFingerprint = fingerprint;
     await mobileStore.save();
-
+    const result = await sendWhatsappWelcome(mobile);
+    if (!result.success) {
+      logger.error("Failed to send welcome message", result.error);
+    } else {
+      logger.info("Welcome message sent successfully", result.data);
+    }
     return res.status(200).json({
       status: "success",
       message: "Mobile number verified successfully",
