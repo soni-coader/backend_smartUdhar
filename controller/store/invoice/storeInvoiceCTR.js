@@ -968,33 +968,33 @@ const paidMilestones = async (req, res) => {
             let amount = m.amount || 0;
             let note = "debt";
 
-            let currentPayment = calculateGroup01(m.dueDate, currentDate);
-            let PurchasHistory = await PaymentHistoryGroup02(updatedInvoice.customerId);
-            let PaymentReminder = PaymentReminderGroup03();
-            let VendorAdjustment = VenderAjustmentGroup04();
+            // let currentPayment = calculateGroup01(m.dueDate, currentDate);
+            // let PurchasHistory = await PaymentHistoryGroup02(updatedInvoice.customerId);
+            // let PaymentReminder = PaymentReminderGroup03();
+            // let VendorAdjustment = VenderAjustmentGroup04();
 
-            let totalCreditScore =
-              currentPayment +
-              PurchasHistory +
-              PaymentReminder +
-              VendorAdjustment;
+            // let totalCreditScore =
+            //   currentPayment +
+            //   PurchasHistory +
+            //   PaymentReminder +
+            //   VendorAdjustment;
 
-            await savePaymentHistory(
-              updatedInvoice._id,
-              updatedInvoice.customerId,
-              m.dueDate,
-              currentDate,
-              1,
-              currentPayment,
-              PurchasHistory,
-              PaymentReminder,
-              VendorAdjustment,
-              totalCreditScore,
-              amount,
-              note,
-              updatedInvoice.store_id,
-              updatedInvoice.storeProfile_id
-            );
+            // await savePaymentHistory(
+            //   updatedInvoice._id,
+            //   updatedInvoice.customerId,
+            //   m.dueDate,
+            //   currentDate,
+            //   1,
+            //   currentPayment,
+            //   PurchasHistory,
+            //   PaymentReminder,
+            //   VendorAdjustment,
+            //   totalCreditScore,
+            //   amount,
+            //   note,
+            //   updatedInvoice.store_id,
+            //   updatedInvoice.storeProfile_id
+            // );
 
             await addOrUpdateMilestoneToBuckets(
               updatedInvoice._id,
@@ -1007,11 +1007,7 @@ const paidMilestones = async (req, res) => {
               updatedInvoice.customerId,
               updatedInvoice.store_id,
               updatedInvoice.storeProfile_id
-            );
-
-            if (customerDetails) {
-              customerDetails.creditScore = totalCreditScore;
-            }
+            );           
           }
         }
 

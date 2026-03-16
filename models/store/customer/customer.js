@@ -3,7 +3,7 @@ const Counter = require("./counter");
 const moment = require("moment-timezone");
 
 const customerSchema = new mongoose.Schema({
-  customId: { type: String, unique: true }, // CUST001, etc.
+  customId: { type: String }, // CUST001, etc.
   name: { type: String, default: null },
   mobile: { type: String, default: null },
   email: { type: String, default: null },
@@ -51,14 +51,14 @@ const customerSchema = new mongoose.Schema({
 customerSchema.pre("save", async function (next) {
   if (this.isNew) {
     try {
-      const counter = await Counter.findByIdAndUpdate(
-        { _id: "customerId" },
+        const counter = await Counter.findOneAndUpdate(
+        { storeProfile_id: this.storeProfile_id },
         { $inc: { seq: 1 } },
         { new: true, upsert: true }
       );
 
-      const padded = String(counter.seq).padStart(3, "0");
-      this.customId = `CUST${padded}`;
+      const padded = String(counter.seq).padStart(4, "0");
+      this.customId = `CUST-${padded}`;
     } catch (err) {
       return next(err);
     }
@@ -70,5 +70,9 @@ customerSchema.pre("findOneAndUpdate", function (next) {
   this.set({ updatedAt: moment().tz("Asia/Kolkata").toDate() });
   next();
 });
+
+// ⚙️ Indexes for performance & uniqueness
+customerSchema.index({ storeProfile_id: 1 });
+customerSchema.index({ storeProfile_id: 1, customId: 1 }, { unique: true });
 
 module.exports = mongoose.model("customer", customerSchema);
