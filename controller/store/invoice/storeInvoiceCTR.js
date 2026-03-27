@@ -1079,7 +1079,7 @@ const updatePartialAmount = async (req, res) => {
         message: "Invoice not found",
       });
     }
-    const { milestoneId, partialAmount } = req.body;
+    const { milestoneId, partialAmount, date } = req.body;
 
     const milestone = invoice.milestones.id(milestoneId);
     if (!milestone) return res.status(400).json({ message: "Invalid milestone ID" });
@@ -1089,7 +1089,14 @@ const updatePartialAmount = async (req, res) => {
 
     if (Number(total) + Number(partialAmount) > milestone.amount) throw Error("Exceeds amount");
 
-    milestone.partialAmount.push({ amount: partialAmount });
+    const partialDoc = { amount: partialAmount };
+    if (date != null && String(date).trim() !== "") {
+      const parsed = new Date(date);
+      if (!Number.isNaN(parsed.getTime())) {
+        partialDoc.date = parsed;
+      }
+    }
+    milestone.partialAmount.push(partialDoc);
     if (total + partialAmount === milestone.amount) milestone.status = "Paid";
 
     await invoice.save();

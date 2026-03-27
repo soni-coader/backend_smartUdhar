@@ -49,7 +49,8 @@ const storeRoutes = require('./routes/store/auth/authRoutes');
 const storeProfileRoutes = require('./routes/store/profile/profileRoutes');// business routes
 const storeCustomerRoutes = require('./routes/store/customer/customerRoutes');
 const storeProductRoutes = require('./routes/store/product/productRoutes');
-const storeInvoiceRoutes = require('./routes/store/invoice/invoiceRoute');                         
+const storeInvoiceRoutes = require('./routes/store/invoice/invoiceRoute');
+const storeQuotationRoutes = require('./routes/store/quotation/quotationRoute');
 const storeStaffRoutes = require('./routes/store/staff/staffRoutes');
 const storeExpenseRoutes = require('./routes/store/expense/expenseRoutes');
 const storeSettingsRoutes = require('./routes/store/settings/settingsRoutes');
@@ -65,18 +66,18 @@ const razorpayRoutes = require('./routes/razorpay/razorpayRoutes');
 // store routesend
 
 // admin routes start
-// const adminAuthRoutes = require('./routes/admin/auth/authRoutes');
-// const adminDashboard = require('./routes/admin/dashboard/dashboard');
-// const adminAllStore = require('./routes/admin/strore/store');
-// const adminAllCustomer = require('./routes/admin/strore/customerRoutes');
-// const adminAllProduct = require('./routes/admin/strore/productRoutes');
-// const adminAllStaff = require('./routes/admin/strore/staffRoutes');
-// const adminAllInvoice = require('./routes/admin/strore/invoiceRoutes');
-// const adminAllExpense = require('./routes/admin/strore/expenseRoutes');
+const adminAuthRoutes = require('./routes/admin/auth/authRoutes');
+const adminDashboard = require('./routes/admin/dashboard/dashboard');
+const adminAllStore = require('./routes/admin/store/store');
+const adminAllCustomer = require('./routes/admin/store/customerRoutes');
+const adminAllProduct = require('./routes/admin/store/productRoutes');
+const adminAllStaff = require('./routes/admin/store/staffRoutes');
+const adminAllInvoice = require('./routes/admin/store/invoiceRoutes');
+const adminAllExpense = require('./routes/admin/store/expenseRoutes');
 
-// const adminNotification = require('./routes/admin/notifications/notifications');
-// const adminNotificationType = require('./routes/admin/notifications/notificationType');
-// const adminPlanRoutes = require('./routes/admin/plans/planRoutes');
+const adminNotification = require('./routes/admin/notifications/notifications');
+const adminNotificationType = require('./routes/admin/notifications/notificationType');
+const adminPlanRoutes = require('./routes/admin/plans/planRoutes');
 // admin routes end
 
 // const userRoutes   = require('./routes/userRoutes');
@@ -176,6 +177,7 @@ app.use(storeProfileRoutes)
 app.use(storeCustomerRoutes)
 app.use(storeProductRoutes)
 app.use(storeInvoiceRoutes)
+app.use(storeQuotationRoutes)
 app.use(storeStaffRoutes)
 app.use(storeExpenseRoutes)
 app.use(storeSettingsRoutes)
@@ -191,17 +193,17 @@ app.use(storeSubscriptionPlanRoutes)
 app.use(storeSubscriptionRoutes)
 app.use("/razorpay", razorpayRoutes)
 // Load admin Routes
-// app.use(adminAuthRoutes)
-// app.use(adminDashboard)
-// app.use(adminAllStore)
-// app.use(adminNotification)
-// app.use(adminPlanRoutes)
-// app.use(adminAllCustomer)
-// app.use(adminAllProduct)
-// app.use(adminAllStaff)
-// app.use(adminAllInvoice)
-// app.use(adminAllExpense)
-// app.use(adminNotificationType)
+app.use(adminAuthRoutes)
+app.use(adminDashboard)
+app.use(adminAllStore)
+app.use(adminNotification)
+app.use(adminPlanRoutes)
+app.use(adminAllCustomer)
+app.use(adminAllProduct)
+app.use(adminAllStaff)
+app.use(adminAllInvoice)
+app.use(adminAllExpense)
+app.use(adminNotificationType)
 // app.use(adminStoreRoutes)
 
 
