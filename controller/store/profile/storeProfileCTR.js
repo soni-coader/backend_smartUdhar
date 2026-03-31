@@ -267,13 +267,12 @@ const findAllProfiles = async (req, res) => {
     if (!common.isValidObjectId(store_id)) {
       return res.status(400).json({ status: "failed", message: "Invalid store ID" });
     }
-    // store check
-    if(store_id != req.store_id){
-      return res.status(404).json({
+    if (String(store_id) !== String(req.store_id)) {
+      return res.status(403).json({
         status: "failed",
-        message: "authorized user",
+        message: "not authorized user",
       });
-    }  
+    }
     const { page = 1, limit = 10, startDate, endDate } = req.query;
 
     const pageInt = parseInt(page);

@@ -1,7 +1,7 @@
 var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
-const common = require("../../../helper/common");
+const adminAuth = require("../../../middleware/admin/adminAuthMiddleware");
 
 const {
  getAllProducts,
@@ -46,7 +46,7 @@ const {
  *         description: Internal server error
  */
 // Dashboard 
-router.get("/admin/product-list", common.tokenmiddleware, asyncHandler(getAllProducts));
+router.get("/admin/product-list", adminAuth, asyncHandler(getAllProducts));
 
 /**
  * @swagger
@@ -91,6 +91,6 @@ router.get("/admin/product-list", common.tokenmiddleware, asyncHandler(getAllPro
  *       500:
  *         description: Internal server error
  */
-router.get("/admin/product-list/:store_id/:storeProfile_id", common.tokenmiddleware, asyncHandler(getAllProducts));
+router.get("/admin/product-list/:store_id/:storeProfile_id", adminAuth, asyncHandler(getAllProducts));
 
 module.exports = router;

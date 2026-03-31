@@ -1,7 +1,7 @@
 var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
-const common = require("../../../helper/common");
+const adminAuth = require("../../../middleware/admin/adminAuthMiddleware");
 const {
   otpSendIpLimiter,
   otpVerifyIpLimiter,
@@ -161,7 +161,7 @@ router.post(
 // Protected Routes
 router.get(
   "/admin-auth/profile",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(adminProfile)
 );
 
@@ -220,7 +220,7 @@ router.get(
  */
 router.put(
   "/admin-auth/update-profile",
-  common.tokenmiddleware,
+  adminAuth,
   uploadAdmin.single("img_url"),
   asyncHandler(adminUpdateProfile)
 );
@@ -252,7 +252,7 @@ router.put(
  */
 router.post(
   "/admin-auth/logout",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(adminLogout)
 );
 

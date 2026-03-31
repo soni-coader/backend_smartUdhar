@@ -1,7 +1,7 @@
 var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
-const common = require("../../../helper/common");
+const adminAuth = require("../../../middleware/admin/adminAuthMiddleware");
 
 const {
   dashboardExport,
@@ -42,6 +42,6 @@ const {
  *         description: Internal server error
  */
 // Dashboard 
-router.get("/admin/dashboard-export/", common.tokenmiddleware, asyncHandler(dashboardExport));
+router.get("/admin/dashboard-export/", adminAuth, asyncHandler(dashboardExport));
 
 module.exports = router;

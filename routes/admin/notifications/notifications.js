@@ -1,7 +1,7 @@
 var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
-const common = require("../../../helper/common");
+const adminAuth = require("../../../middleware/admin/adminAuthMiddleware");
 
 const {
   sendNotification,
@@ -65,7 +65,7 @@ router.get("/", function (req, res, next) {
  *         description: Internal server error
  */
 // Public Routes (if any, e.g., for testing)
-router.post("/notification/send", common.tokenmiddleware, asyncHandler(sendNotification));
+router.post("/notification/send", adminAuth, asyncHandler(sendNotification));
 
 /**
  * @swagger
@@ -112,7 +112,7 @@ router.post("/notification/send", common.tokenmiddleware, asyncHandler(sendNotif
 // Protected Routes
 router.get(
   "/notification/list",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(getNotifications)
 );
 
@@ -149,7 +149,7 @@ router.get(
  */
 router.delete(
   "/notification/delete/:id",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(deleteNotification)
 );
 

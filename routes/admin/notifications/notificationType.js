@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const asyncHandler = require("../../../middleware/async");
-const common = require("../../../helper/common");
+const adminAuth = require("../../../middleware/admin/adminAuthMiddleware");
 const {
     addType,
     getTypes,
@@ -56,7 +56,7 @@ const {
  *         description: Internal server error
  */
 // Add a new type (with optional children)
-router.post("/notification-type/add", common.tokenmiddleware, asyncHandler(addType));
+router.post("/notification-type/add", adminAuth, asyncHandler(addType));
 
 /**
  * @swagger
@@ -88,7 +88,7 @@ router.post("/notification-type/add", common.tokenmiddleware, asyncHandler(addTy
  *         description: Internal server error
  */
 // Get all types or by parent name (?name=System)
-router.get("/notification-type/list", common.tokenmiddleware, asyncHandler(getTypes));
+router.get("/notification-type/list", adminAuth, asyncHandler(getTypes));
 
 /**
  * @swagger
@@ -122,7 +122,7 @@ router.get("/notification-type/list", common.tokenmiddleware, asyncHandler(getTy
  *         description: Internal server error
  */
 // Delete a type by ID
-router.delete("/notification-type/delete/:id", common.tokenmiddleware, asyncHandler(deleteType));
+router.delete("/notification-type/delete/:id", adminAuth, asyncHandler(deleteType));
 
 /**
  * @swagger
@@ -172,6 +172,6 @@ router.delete("/notification-type/delete/:id", common.tokenmiddleware, asyncHand
  *       500:
  *         description: Internal server error
  */
-router.put("/notification-type/update/:id", common.tokenmiddleware, asyncHandler(updateType));
+router.put("/notification-type/update/:id", adminAuth, asyncHandler(updateType));
 
 module.exports = router;

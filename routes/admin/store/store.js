@@ -1,11 +1,16 @@
 var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
-const common = require("../../../helper/common");
+const adminAuth = require("../../../middleware/admin/adminAuthMiddleware");
 
 const {
   StoreList,
 } = require("../../../controller/admin/store/storeCTR"); // Make sure this path is correct
+
+const {
+  lookupStoresByMobile,
+  listBusinessProfilesForStore,
+} = require("../../../controller/admin/store/adminLookupCTR");
 
 
 /**
@@ -46,6 +51,18 @@ const {
  *         description: Internal server error
  */
 // Dashboard 
-router.get("/admin/store-list/", common.tokenmiddleware, asyncHandler(StoreList));
+router.get("/admin/store-list/", adminAuth, asyncHandler(StoreList));
+
+router.post(
+  "/admin/lookup-store-by-mobile",
+  adminAuth,
+  asyncHandler(lookupStoresByMobile)
+);
+
+router.get(
+  "/admin/business-profiles/:store_id",
+  adminAuth,
+  asyncHandler(listBusinessProfilesForStore)
+);
 
 module.exports = router;

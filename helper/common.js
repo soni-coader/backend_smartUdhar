@@ -8,53 +8,44 @@ const logger = require("../logger");
 exports.isValidObjectId = (id) =>
   id != null && String(id).length > 0 && mongoose.Types.ObjectId.isValid(id);
 
+/** Vendor / store app JWT + device binding. Admin panel uses middleware/admin/adminAuthMiddleware. */
 exports.tokenmiddleware = async (req, res, next) => {
   try {
-    // 1️⃣ Check for token
     if (!req.headers.authorization) {
       return res.status(401).send("unauthorized - missing token");
     }
 
     let token = req.headers.authorization;
 
-    // 2️⃣ Clean token (remove "Bearer " if present)
     if (token.startsWith("Bearer ")) {
       token = token.split(" ")[1];
     }
 
-    // 3️⃣ Decode & verify token
-    const decoded = jwt.verify(token, jwt_secret); 
-    
+    const decoded = jwt.verify(token, jwt_secret);
+
     if (!decoded || !decoded._id) {
       return res.status(401).send("unauthorized - invalid token");
     }
-   
-    // 4️⃣ Fetch store from DB
+
     const store = await Store.findById(decoded._id);
     if (!store) {
       return res.status(401).send("unauthorized - user not found");
     }
 
-    // 5️⃣ Verify fingerprint (from frontend header)
-    const fingerprint = req.headers["x-device-fingerprint"]; // sent by frontend
+    const fingerprint = req.headers["x-device-fingerprint"];
     if (!fingerprint) {
       return res.status(401).send("unauthorized - missing device fingerprint");
     }
-   
-    // if (store.deviceFingerprint && store.deviceFingerprint !== fingerprint) {
-    //   console.warn(`⚠️ Device fingerprint mismatch for user ${store._id} ${store.deviceFingerprint} ${fingerprint}`);
-    //   return res.status(401).send("unauthorized - device not recognized");
-    // }
- 
+
     const xdevicemid = req.headers["x-device-mid"];
     if (!xdevicemid) {
       return res.status(401).send("unauthorized - missing device mid");
     }
 
-    if(decoded._id !== xdevicemid){
+    if (String(decoded._id) !== String(xdevicemid)) {
       return res.status(401).send("unauthorized - device mid not recognized");
     }
-    // 6️⃣ Attach store_id to req for later use
+
     req.store_id = decoded._id;
     req.xdevicemid = xdevicemid;
 
@@ -69,5 +60,3 @@ exports.tokenmiddleware = async (req, res, next) => {
     return res.status(401).send("unauthorized - invalid token");
   }
 };
-
-

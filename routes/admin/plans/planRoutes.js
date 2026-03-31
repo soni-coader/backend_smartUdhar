@@ -1,7 +1,7 @@
 var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
-const common = require("../../../helper/common");
+const adminAuth = require("../../../middleware/admin/adminAuthMiddleware");
 
 const {
   createPlan,
@@ -69,7 +69,7 @@ router.get("/", function (req, res, next) {
 // Create Plan (Admin Only)
 router.post(
   "/plan/create",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(createPlan)
 );
 
@@ -110,7 +110,7 @@ router.post(
 // Get All Plans (Public / Admin)
 router.get(
   "/plan/list",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(getPlans)
 );
 
@@ -148,7 +148,7 @@ router.get(
 // Get Single Plan
 router.get(
   "/plan/:id",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(getSinglePlan)
 );
 
@@ -205,7 +205,7 @@ router.get(
 // Update Plan
 router.put(
   "/plan/update/:id",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(updatePlan)
 );
 
@@ -243,7 +243,7 @@ router.put(
 // Delete Plan
 router.delete(
   "/plan/delete/:id",
-  common.tokenmiddleware,
+  adminAuth,
   asyncHandler(deletePlan)
 );
 
