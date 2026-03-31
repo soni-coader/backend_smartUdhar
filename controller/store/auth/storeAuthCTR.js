@@ -71,8 +71,7 @@ const storeRegistration = async (req, res) => {
 
     return res.status(201).json({
       status: "success",
-      message: "Store Registration Successful",
-      mobile_otp: mobile_otp,
+      message: "Store Registration Successful", 
       store: { id: newStore._id, email: newStore.email },
     });
   } catch (error) {
@@ -213,8 +212,7 @@ const storeLoginOTP = async (req, res) => {
     }
 
     return res.status(201).json({
-      status: "success",
-      mobile_otp: otp,
+      status: "success", 
       message: "OTP Sent to whatsapp number"
     });
 
