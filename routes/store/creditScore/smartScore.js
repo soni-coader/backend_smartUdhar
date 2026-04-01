@@ -9,7 +9,7 @@ const {
 
 // Single customer smart score
 router.get("/smart-score/:store_id/:storeProfile_id/:customer_id", asyncHandler(calculateRawSmartScore));
-
+           
 // Calculate smart score for ALL customers (manual trigger for testing)
 router.post("/smart-score/calculate-all", asyncHandler(async (req, res) => {
   const result = await calculateAllCustomersSmartScore();

@@ -7,6 +7,7 @@ const jwt_secret = process.env.JWT_TOKEN_SECRET;
 
 const moment = require("moment-timezone");
 const logger = require("../../../logger");
+const sendWhatsappOtp = require("../../../utils/sendWhatsappOTP");
 
 
  
@@ -45,10 +46,17 @@ const adminLoginOTP = async (req, res) => {
     
     store.mobile_otp = otp;
     await store.save();
-
+    // send otp to mobile
+    const result = await sendWhatsappOtp(mobile, otp);
+    if (!result.success) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Failed to send OTP, please try again later",
+        error: result.error,
+      });
+    }
     return res.status(201).json({
-        status: "success",
-        mobile_otp:otp,
+        status: "success", 
         message: "OTP Sent to mobile number"        
     });
 
