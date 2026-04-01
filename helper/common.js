@@ -48,7 +48,6 @@ exports.tokenmiddleware = async (req, res, next) => {
 
     req.store_id = decoded._id;
     req.xdevicemid = xdevicemid;
-
     next();
   } catch (err) {
     logger.error("Unable to verify token", err.message);

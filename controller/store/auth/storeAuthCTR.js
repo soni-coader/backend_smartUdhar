@@ -9,6 +9,7 @@ const REFRESH_JWT_TOKEN_SECRET = process.env.REFRESH_JWT_TOKEN_SECRET;
 const moment = require("moment-timezone");
 const { log } = require("console");
 const sendWhatsappOTP = require("../../../utils/sendWhatsappOTP");
+const sendWhatsappWelcome = require("../../../utils/sendWhatsappWelcome");
 const logger = require("../../../logger");
 // helper function to generate tokens
 const generateTokens = (store) => {
