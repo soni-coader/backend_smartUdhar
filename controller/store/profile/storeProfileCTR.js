@@ -27,11 +27,11 @@ const createProfile = async (req, res) => {
       twitterURL,
       linkedInURL,
       instagramURL,
-      websiteURL,
-      store_id,
+      websiteURL
     } = req.body;
 
-    
+    const store_id = req.store_id;
+
     const businessLogo = req.files["businessLogo"]
       ? req.files["businessLogo"][0].filename
       : null;
@@ -102,10 +102,7 @@ const createProfile = async (req, res) => {
 // Update Profile
 const updateProfile = async (req, res) => {
   try {
-    const profileId = req.params.id;
-    if (!common.isValidObjectId(profileId)) {
-      return res.status(400).json({ status: "failed", message: "Invalid ID" });
-    }
+    const profileId = req.storeProfile_id;
     const profile = await Profile.findById(profileId);
 
     if (!profile) {
@@ -114,14 +111,7 @@ const updateProfile = async (req, res) => {
         message: "Profile not found",
       });
     }
-
-    // store check
-    if(profile.store_id != req.store_id){
-      return res.status(404).json({
-        status: "failed",
-        message: "not authorized user",
-      });
-    }
+ 
     const updateData = req.body;
 
     if (req.files) {
@@ -148,11 +138,14 @@ const updateProfile = async (req, res) => {
 
 
     updateData.updated_at = moment().tz("Asia/Kolkata").toDate();
-
+    
+    // object one created cannot change store_id
+    const {store_id,...rest} = updateData;
+    // update req.store_id in profile
     
     const updatedProfile = await Profile.findByIdAndUpdate(
       profileId,
-      updateData,
+      rest,
       { new: true, runValidators: true }
     );
 
@@ -225,10 +218,7 @@ const updateTodayAmount = async (req, res) => {
 
 const findProfileById = async (req, res) => {
   try {
-    const profileId = req.params.id;
-    if (!common.isValidObjectId(profileId)) {
-      return res.status(400).json({ status: "failed", message: "Invalid ID" });
-    }
+    const profileId = req.storeProfile_id;
     const profile = await Profile.findById(profileId);
 
     if (!profile) {
@@ -236,16 +226,7 @@ const findProfileById = async (req, res) => {
         status: "failed",
         message: "Profile not found",
       });
-    }
-
-    // store check
-    if(profile.store_id != req.store_id){
-      return res.status(404).json({
-        status: "failed",
-        message: "authorized user",
-      });
-    }
-
+    } 
     return res.status(200).json({
       status: "success",
       message: "Profile retrieved successfully",
@@ -263,16 +244,7 @@ const findProfileById = async (req, res) => {
 // Find All Profiles
 const findAllProfiles = async (req, res) => {
   try {
-    const { store_id } = req.params;
-    if (!common.isValidObjectId(store_id)) {
-      return res.status(400).json({ status: "failed", message: "Invalid store ID" });
-    }
-    if (String(store_id) !== String(req.store_id)) {
-      return res.status(403).json({
-        status: "failed",
-        message: "not authorized user",
-      });
-    }
+      const store_id = req.store_id;      
     const { page = 1, limit = 10, startDate, endDate } = req.query;
 
     const pageInt = parseInt(page);
@@ -326,10 +298,7 @@ const findAllProfiles = async (req, res) => {
 
 const deleteProfileById = async (req, res) => {
   try {
-    const profileId = req.params.id;
-    if (!common.isValidObjectId(profileId)) {
-      return res.status(400).json({ status: "failed", message: "Invalid ID" });
-    }
+    const profileId = req.storeProfile_id;
     const profile = await Profile.findById(profileId);
 
     if (!profile) {
@@ -338,15 +307,7 @@ const deleteProfileById = async (req, res) => {
         message: "Profile not found",
       });
     }
-
-    // store check
-    if(profile.store_id != req.store_id){
-      return res.status(404).json({
-        status: "failed",
-        message: "authorized user",
-      });
-    }
-
+ 
     const deletedProfile = await Profile.findByIdAndDelete(profileId);
 
     if (!deletedProfile) {
