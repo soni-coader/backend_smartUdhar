@@ -2,6 +2,7 @@ var express = require("express");
 var router = express.Router();
 const asyncHandler = require("../../../middleware/async");
 const common = require("../../../helper/common");
+const {businessCommonMiddleware} = require("../../../helper/business-common");
 const {
   otpSendIpLimiter,
   otpVerifyIpLimiter,
@@ -342,7 +343,7 @@ router.post("/store-auth/refresh-token/:refreshToken", asyncHandler(refreshAcces
  *         description: Internal server error
  */
 // // Protected Routes
-router.get("/store-auth/profile", common.tokenmiddleware, asyncHandler(storeProfile));
+router.get("/store-auth/profile", businessCommonMiddleware, asyncHandler(storeProfile));
 
 /**
  * @swagger
@@ -485,6 +486,6 @@ router.post("/store-auth/logout", common.tokenmiddleware, asyncHandler(storeLogo
  *       500:
  *         description: Internal server error
  */
-router.put("/store-auth/update-store/:id", common.tokenmiddleware, asyncHandler(updateStore));
+router.put("/store-auth/update-store/:id", businessCommonMiddleware, asyncHandler(updateStore));
 
 module.exports = router;

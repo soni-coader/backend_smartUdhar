@@ -379,17 +379,18 @@ const storeLogout = async (req, res) => {
 
 const updateStore = async (req, res) => {
   try {
-    const { id } = req.params; // store id from URL
+ 
     const updateData = req.body; // updated fields
 
 
-
-    // Perform update
-    const updatedStore = await storeModel.findByIdAndUpdate(id, updateData, {
-      new: true, // return updated document
-      runValidators: true, // validate data before saving
-    });
-
+    const updatedStore = await storeModel.findOneAndUpdate(
+      { _id: req.store_id },   // filter
+      updateData,
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
 
     // If store not found

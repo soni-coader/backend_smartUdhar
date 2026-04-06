@@ -10,7 +10,8 @@ const logger = require("../../../logger");
 // @route   POST /store-staff/create
 const createStaff = async (req, res) => {
   try {
-    const data = req.body;
+    
+    const {data} = req.body;
 
     const imagePath = req.file ? `${req.file.filename}` : "";
 
@@ -27,8 +28,8 @@ const createStaff = async (req, res) => {
       image: imagePath,
       status: data.status || "active",
       online: data.online || false,
-      store_id: data.store_id,
-      storeProfile_id: data.storeProfile_id,
+      store_id: req.store_id,
+      storeProfile_id: req.storeProfile_id,
       createdAt: moment().tz("Asia/Kolkata").toDate(),
     });
 
@@ -49,8 +50,9 @@ const createStaff = async (req, res) => {
 // Get All Staff
 const getAllStaff = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
-    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
       return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
     }
     const { page = 1, limit = 10, startDate, endDate } = req.query;
@@ -58,7 +60,7 @@ const getAllStaff = async (req, res) => {
     const skip = (parseInt(page) - 1) * parseInt(limit);
 
     // Build filter
-    const filter = { store_id, storeProfile_id };
+    const filter = { store_id: store_id_req, storeProfile_id: storeProfile_id_req };
 
     // Optional date range filter
     if (startDate || endDate) {
@@ -109,7 +111,12 @@ const deleteStaff = async (req, res) => {
     if (!common.isValidObjectId(_id)) {
       return res.status(400).json({ success: false, message: "Invalid ID" });
     }
-    const staff = await StoreStaff.findByIdAndDelete(_id);
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
+    const staff = await StoreStaff.findOneAndDelete({ _id: _id, store_id: store_id_req, storeProfile_id: storeProfile_id_req });
 
     if (!staff) {
       return res
@@ -135,10 +142,15 @@ const updateStaff = async (req, res) => {
     if (!common.isValidObjectId(_id)) {
       return res.status(400).json({ success: false, message: "Invalid ID" });
     }
-    const {...updateData} =  req.body;   
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
+    const {store_id, storeProfile_id, ...updateData} =  req.body;   
 
     const staff = await StoreStaff.findByIdAndUpdate(
-      _id,
+      { _id: _id, store_id: store_id_req, storeProfile_id: storeProfile_id_req },
       {
         ...updateData,
         updatedAt: moment().tz("Asia/Kolkata").toDate(),
@@ -168,8 +180,8 @@ const findStaffById = async (req, res) => {
     if (!common.isValidObjectId(_id)) {
       return res.status(400).json({ success: false, message: "Invalid ID" });
     }
-    const staff = await StoreStaff.findById(_id);
-
+    const staff = await StoreStaff.findOne({ _id: _id, store_id: req.store_id, storeProfile_id: req.storeProfile_id });
+    
     if (!staff) {
       return res
         .status(404)
@@ -189,7 +201,11 @@ const findStaffById = async (req, res) => {
 // @route   GET /store-staff/findBy-name?firstName=jo&lastName=do
 const findStaffByName = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
     const { name } = req.body;
 
     if (!name || typeof name !== 'string' || !name.trim()) {
@@ -219,8 +235,8 @@ const findStaffByName = async (req, res) => {
     }
 
     const staff = await StoreStaff.find({
-      store_id,
-      storeProfile_id,
+      store_id: store_id_req,
+      storeProfile_id: storeProfile_id_req,
       $or: searchQuery,
     });
 
@@ -243,41 +259,62 @@ const findStaffByName = async (req, res) => {
  
 
  
-
 const findStaffDetails = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
 
-    // ✅ Convert to ObjectId
+    if (
+      !common.isValidObjectId(store_id_req) ||
+      !common.isValidObjectId(storeProfile_id_req)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID or store profile ID",
+      });
+    }
+
     const matchQuery = {
-      store_id: new mongoose.Types.ObjectId(store_id),
-      storeProfile_id: new mongoose.Types.ObjectId(storeProfile_id),
+      store_id: store_id_req,
+      storeProfile_id: storeProfile_id_req,
     };
 
-    // Total, Active, Online counts
-    const [total, active, online] = await Promise.all([
-      StoreStaff.countDocuments(matchQuery),
-      StoreStaff.countDocuments({ ...matchQuery, status: "active" }),
-      StoreStaff.countDocuments({ ...matchQuery, online: true }),
-    ]);
-
-    // Role aggregation
-    const roleAggregation = await StoreStaff.aggregate([
+    const stats = await StoreStaff.aggregate([
       { $match: matchQuery },
-      { $unwind: "$roles" },
       {
-        $group: {
-          _id: "$roles",
-          count: { $sum: 1 },
+        $facet: {
+          total: [{ $count: "count" }],
+          active: [
+            { $match: { status: "active" } },
+            { $count: "count" },
+          ],
+          online: [
+            { $match: { online: true } },
+            { $count: "count" },
+          ],
+          roles: [
+            { $unwind: "$roles" },
+            {
+              $group: {
+                _id: "$roles",
+                count: { $sum: 1 },
+              },
+            },
+            { $sort: { count: -1 } },
+          ],
         },
       },
-      { $sort: { count: -1 } },
     ]);
 
-    const roles = {};
-    roleAggregation.forEach((role) => {
-      roles[role._id] = role.count;
-    });
+    const result = stats[0] || {};
+
+    const total = result.total?.[0]?.count || 0;
+    const active = result.active?.[0]?.count || 0;
+    const online = result.online?.[0]?.count || 0;
+
+    const roles = Object.fromEntries(
+      (result.roles || []).map((r) => [r._id, r.count])
+    );
 
     res.status(200).json({
       success: true,
@@ -294,7 +331,6 @@ const findStaffDetails = async (req, res) => {
     });
   }
 };
-
 
 
 module.exports = {

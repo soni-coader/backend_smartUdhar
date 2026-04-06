@@ -107,8 +107,8 @@ module.exports = async function excelParser(req, res, next) {
     });
 
     // ✅ 8. Attach store IDs
-    const store_id = req.body.store_id;
-    const storeProfile_id = req.body.storeProfile_id;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
 
     const enrichedData = normalizedData.map(row => ({
       ...row,

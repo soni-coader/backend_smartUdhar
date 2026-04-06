@@ -306,34 +306,7 @@ router.get("/store-customer-invoice/find-all/:customer_id/:store_id/:storeProfil
  */
 router.put("/store-customer-invoice/paid-milestone/:id", common.tokenmiddleware, asyncHandler(paidMilestones));
 
-/**
- * @swagger
- * /store-invoice/sequence-value/{storeProfile_id}:
- *   get:
- *     summary: Get invoice sequence value
- *     tags: [Invoices]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: storeProfile_id
- *         required: true
- *         schema:
- *           type: string
- *       - in: header
- *         name: x-device-fingerprint
- *         required: true
- *         schema:
- *           type: string
- *         description: Device fingerprint for security verification (required for all protected routes)
- *     responses:
- *       200:
- *         description: Sequence value retrieved successfully
- *       401:
- *         description: Unauthorized - Missing or invalid token/fingerprint
- *       500:
- *         description: Internal server error
- */
+ 
 // get sequence value
 router.get("/store-invoice/sequence-value/:storeProfile_id", common.tokenmiddleware, asyncHandler(findSequenceValue));
 

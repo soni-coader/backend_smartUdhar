@@ -62,6 +62,8 @@ const createInvoice = async (req, res) => {
 
   try {
     const invoiceData = req.body;
+    invoiceData.store_id = req.store_id;
+    invoiceData.storeProfile_id = req.storeProfile_id;
 
     // ✅ Validate Customer
     const CustomerDetails = await Customer.findById(
@@ -378,7 +380,14 @@ const createInvoice = async (req, res) => {
 // Get All Invoices
 const getAllInvoices = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
+    if (!store_id || !mongoose.Types.ObjectId.isValid(store_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store_id" });
+    }
+    if (!storeProfile_id || !mongoose.Types.ObjectId.isValid(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid storeProfile_id" });
+    }
     const { page = 1, limit = 10, startDate, endDate, searchQuery } = req.query;
 
     const pageInt = parseInt(page);
@@ -447,6 +456,15 @@ const updateInvoice = async (req, res) => {
     if (!common.isValidObjectId(invoiceId)) {
       return res.status(400).json({ status: "error", message: "Invalid invoice ID" });
     }
+    // update store_id and storeProfile_id in req.body
+    req.body.store_id = req.store_id;
+    req.body.storeProfile_id = req.storeProfile_id;
+    if (!req.body.store_id || !mongoose.Types.ObjectId.isValid(req.body.store_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store_id" });
+    }
+    if (!req.body.storeProfile_id || !mongoose.Types.ObjectId.isValid(req.body.storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid storeProfile_id" });
+    }
 
     // ---------------- DATE VALIDATOR ----------------
     const isPastDate = (date) => {
@@ -456,7 +474,7 @@ const updateInvoice = async (req, res) => {
     };
 
     // ---------------- STEP 1: LOAD INVOICE ----------------
-    const oldInvoice = await Invoice.findById(invoiceId).session(session);
+    const oldInvoice = await Invoice.findOne({_id: invoiceId, store_id: req.store_id, storeProfile_id: req.storeProfile_id}).session(session);
     if (!oldInvoice) {
       return res.status(404).json({
         status: "error",
@@ -752,8 +770,17 @@ const updateInvoice = async (req, res) => {
 const getAllInvoicesOfCustomer = async (req, res) => {
   try {
     const customerId = req.params.customer_id;
-    const store_id = req.params.store_id;
-    const storeProfile_id = req.params.storeProfile_id;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
+    if (!customerId || !mongoose.Types.ObjectId.isValid(customerId)) {
+      return res.status(400).json({ success: false, message: "Invalid customer ID" });
+    }
+    if (!store_id || !mongoose.Types.ObjectId.isValid(store_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID" });
+    }
+    if (!storeProfile_id || !mongoose.Types.ObjectId.isValid(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store profile ID" });
+    } 
 
     const invoices = await Invoice.find({
       customerId,
@@ -801,7 +828,7 @@ const paidMilestones = async (req, res) => {
     }
 
     // ---------------- FETCH INVOICE ----------------
-    const updatedInvoice = await Invoice.findById(_id);
+    const updatedInvoice = await Invoice.findOne({_id: _id, store_id: req.store_id, storeProfile_id: req.storeProfile_id});
     if (!updatedInvoice) {
       return res.status(404).json({ success: false, message: "Invoice not found" });
     }
@@ -1043,7 +1070,7 @@ const findInvoiceById = async (req, res) => {
     if (!common.isValidObjectId(id)) {
       return res.status(400).json({ status: "error", message: "Invalid ID" });
     }
-    const invoice = await Invoice.findById(id);
+    const invoice = await Invoice.findOne({_id: id, store_id: req.store_id, storeProfile_id: req.storeProfile_id});
 
     if (!invoice) {
       return res
@@ -1072,7 +1099,7 @@ const updatePartialAmount = async (req, res) => {
     if (!common.isValidObjectId(invoiceId)) {
       return res.status(400).json({ status: "error", message: "Invalid invoice ID" });
     }
-    const invoice = await Invoice.findById(invoiceId);
+    const invoice = await Invoice.findOne({_id: invoiceId, store_id: req.store_id, storeProfile_id: req.storeProfile_id});
     if (!invoice) {
       return res.status(404).json({
         status: "error",
@@ -1126,7 +1153,7 @@ const deletePartialAmount = async (req, res) => {
     if (!common.isValidObjectId(invoiceId)) {
       return res.status(400).json({ status: "error", message: "Invalid invoice ID" });
     }
-    const invoice = await Invoice.findById(invoiceId);
+    const invoice = await Invoice.findOne({_id: invoiceId, store_id: req.store_id, storeProfile_id: req.storeProfile_id});
     if (!invoice) {
       return res.status(404).json({
         status: "error",
@@ -1179,7 +1206,7 @@ const deleteInvoice = async (req, res) => {
     }
 
     // 🧾 Fetch invoice
-    const invoice = await Invoice.findById(id).session(session);
+    const invoice = await Invoice.findOne({_id: id, store_id: req.store_id, storeProfile_id: req.storeProfile_id}).session(session);
     if (!invoice) {
       await session.abortTransaction();
       session.endSession();
@@ -1190,7 +1217,7 @@ const deleteInvoice = async (req, res) => {
     }
 
     // 🧍 Validate customer
-    const customer = await Customer.findById(invoice.customerId).session(session);
+    const customer = await Customer.findOne({_id: invoice.customerId, store_id: req.store_id, storeProfile_id: req.storeProfile_id}).session(session);
     if (!customer) {
       await session.abortTransaction();
       session.endSession();
@@ -1404,7 +1431,7 @@ const filterInvoices = async (req, res) => {
     const endOfWeek = moment(today).endOf("week");
     const threeDaysFromNow = moment(today).add(6, "days").endOf("day");
 
-    let matchCondition = {};
+    let matchCondition = {store_id: req.store_id, storeProfile_id: req.storeProfile_id};
     switch (filterType) {
       case "overdue":
         matchCondition = {
@@ -1512,16 +1539,10 @@ const filterInvoices = async (req, res) => {
 
 const findSequenceValue = async (req, res) => {
   try {
-    const { storeProfile_id } = req.params;
-    if (!storeProfile_id) {
-      return res.status(400).json({
-        success: false,
-        message: "storeProfile_id is required",
-      });
-    }
+     
    
 
-    const findSequenceValue = await InvoiceCounter.findOne({ storeProfile_id });
+    const findSequenceValue = await InvoiceCounter.findOne({ storeProfile_id: req.storeProfile_id });
 
     if (!findSequenceValue) {
       return res
@@ -1549,7 +1570,7 @@ const exportInvoicesPDF = async (req, res) => {
     const endOfWeek = moment(today).endOf("week");
     const threeDaysFromNow = moment(today).add(6, "days").endOf("day");
 
-    let matchCondition = {};
+    let matchCondition = {store_id: req.store_id, storeProfile_id: req.storeProfile_id};
     switch (filterType) {
       case "overdue":
         matchCondition = {
@@ -1668,8 +1689,8 @@ const exportInvoicesPDF = async (req, res) => {
 // Dashboard Export
 const dashboardExport = async (req, res) => {
   try {
-    const store_id = req.params.store_id;
-    const storeProfile_id = req.params.storeProfile_id;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
       return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
     }
@@ -1781,17 +1802,16 @@ const dashboardExport = async (req, res) => {
 // ✅ Update Low Stock Alert
 const updateLowStockAlert = async (req, res) => {
   try {
-    const { store_id, storeProfile_id, productId, updateData } = req.body;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
+    const { productId, updateData } = req.body;
 
-    if (!store_id || !storeProfile_id || !productId) {
-      return res.status(400).json({
-        success: false,
-        message: "store_id, storeProfile_id and productId are required",
-      });
+    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id) || !common.isValidObjectId(productId)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID, store profile ID or product ID" });
     }
 
     const alert = await Lowstock.findOneAndUpdate(
-      { store_id, storeProfile_id, productId },
+      { store_id: store_id, storeProfile_id: storeProfile_id, productId: productId },
       { $set: updateData }, // updateData should be an object like { markAsRead: true, leftProductQty: 5 }
       { new: true } // return updated document
     );
@@ -1844,7 +1864,11 @@ const paymentHistory = async (req, res) => {
 // payment history functions
 const AllTransaction = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
 
     const {
       sortOrder = "desc",
@@ -1863,8 +1887,8 @@ const AllTransaction = async (req, res) => {
     // BASE FILTER
     // -----------------------------
     let filter = {
-      store_id,
-      storeProfile_id,
+      store_id: req.store_id,
+      storeProfile_id: req.storeProfile_id,
     };
 
     if (customerName) {

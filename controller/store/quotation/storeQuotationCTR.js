@@ -12,7 +12,14 @@ const QuotationCounter = require(path.join(
 
 const createQuotation = async (req, res) => {
   try {
-    const newQuotation = await Quotation.create(req.body);
+    const { store_id, storeProfile_id } = req.body;
+    if (!common.isValidObjectId(store_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID" });
+    }
+    if (!common.isValidObjectId(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store profile ID" });
+    }
+    const newQuotation = await Quotation.create({ store_id, storeProfile_id,...req.body });
     res.status(201).json({ success: true, data: newQuotation });
   } catch (error) {
     res.status(500).json({
@@ -25,7 +32,8 @@ const createQuotation = async (req, res) => {
 
 const getAllQuotations = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
       return res.status(400).json({
         success: false,
@@ -87,10 +95,12 @@ const getAllQuotations = async (req, res) => {
 const findQuotationById = async (req, res) => {
   try {
     const { id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     if (!common.isValidObjectId(id)) {
       return res.status(400).json({ success: false, message: "Invalid ID" });
     }
-    const quotation = await Quotation.findById(id);
+    const quotation = await Quotation.findOne({ _id: id, store_id, storeProfile_id });
     if (!quotation) {
       return res.status(404).json({ success: false, message: "Quotation not found" });
     }
@@ -110,10 +120,36 @@ const updateQuotation = async (req, res) => {
     if (!common.isValidObjectId(id)) {
       return res.status(400).json({ success: false, message: "Invalid ID" });
     }
-    const updated = await Quotation.findByIdAndUpdate(id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+
+    // Validate trusted IDs (not from body)
+    if (
+      !common.isValidObjectId(store_id_req) ||
+      !common.isValidObjectId(storeProfile_id_req)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID or store profile ID",
+      });
+    }
+
+    // Remove restricted fields from body
+    const { store_id, storeProfile_id, ...rest } = req.body;
+
+    // Update safely
+    const updated = await Quotation.findOneAndUpdate(
+      {
+        _id: id,
+        store_id: store_id_req,
+        storeProfile_id: storeProfile_id_req,
+      },
+      rest, // ✅ correct
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
     if (!updated) {
       return res.status(404).json({ success: false, message: "Quotation not found" });
     }
@@ -133,7 +169,15 @@ const deleteQuotation = async (req, res) => {
     if (!common.isValidObjectId(id)) {
       return res.status(400).json({ success: false, message: "Invalid ID" });
     }
-    const deleted = await Quotation.findByIdAndDelete(id);
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID or store profile ID",
+      });
+    }
+    const deleted = await Quotation.findOneAndDelete({ _id: id, store_id:store_id_req,storeProfile_id:storeProfile_id_req });
     if (!deleted) {
       return res.status(404).json({ success: false, message: "Quotation not found" });
     }
@@ -149,13 +193,7 @@ const deleteQuotation = async (req, res) => {
 
 const findQuotationSequenceValue = async (req, res) => {
   try {
-    const { storeProfile_id } = req.params;
-    if (!storeProfile_id) {
-      return res.status(400).json({
-        success: false,
-        message: "storeProfile_id is required",
-      });
-    }
+    const storeProfile_id = req.storeProfile_id;
     if (!common.isValidObjectId(storeProfile_id)) {
       return res.status(400).json({
         success: false,

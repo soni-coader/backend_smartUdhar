@@ -17,10 +17,10 @@ const createExpense = async (req, res) => {
       gstPercentage,        // NEW
       paymentMode,
       notesOrBill,
-      store_id,
-      storeProfile_id,
+      
     } = req.body;
-
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     const expenseImage = req.file ? req.file.filename : null;
 
     const newExpense = new Expense({
@@ -54,7 +54,8 @@ const createExpense = async (req, res) => {
 
 const getAllExpenses = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
       return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
     }
@@ -119,15 +120,16 @@ const updateExpense = async (req, res) => {
       gstApplicable,
       gstPercentage,      // NEW
       paymentMode,
-      notesOrBill,
-      store_id,
-      storeProfile_id,
+      notesOrBill, 
     } = req.body;
 
     const expenseImage = req.file ? req.file.filename : undefined;
 
-    const updatedExpense = await Expense.findByIdAndUpdate(
-      id,
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+
+    const updatedExpense = await Expense.findOneAndUpdate(
+      { _id: id, store_id: store_id_req, storeProfile_id: storeProfile_id_req },
       {
         date,
         expenseCategory,
@@ -138,8 +140,6 @@ const updateExpense = async (req, res) => {
         gstPercentage,     // NEW
         paymentMode,
         notesOrBill,
-        store_id,
-        storeProfile_id,
         ...(expenseImage && { expenseImage }),
         updatedAt: moment.tz("Asia/Kolkata").toDate(),
       },
@@ -165,7 +165,9 @@ const deleteExpense = async (req, res) => {
   if (!common.isValidObjectId(_id)) {
     return res.status(400).json({ success: false, message: "Invalid ID" });
   }
-  const deleted = await Expense.findByIdAndDelete(_id);
+  const store_id_req = req.store_id;
+  const storeProfile_id_req = req.storeProfile_id;
+  const deleted = await Expense.findOneAndDelete({ _id: _id, store_id: store_id_req, storeProfile_id: storeProfile_id_req });
 
   if (!deleted) {
     return res.status(404).json({ success: false, message: "Expense not found" });
@@ -183,7 +185,9 @@ const findExpenseById = async (req, res) => {
   if (!common.isValidObjectId(_id)) {
     return res.status(400).json({ success: false, message: "Invalid ID" });
   }
-  const expense = await Expense.findById(_id);
+  const store_id_req = req.store_id;
+  const storeProfile_id_req = req.storeProfile_id;
+  const expense = await Expense.findOne({ _id: _id, store_id: store_id_req, storeProfile_id: storeProfile_id_req });
 
   if (!expense) {
     return res.status(404).json({ success: false, message: "Expense not found" });
@@ -204,14 +208,14 @@ const filterExpenses = async (req, res) => {
       expenseCategory,
       gstApplicable,
       gstPercentage,      // NEW
-      paymentMode,
-      store_id,
-      storeProfile_id,
+      paymentMode, 
     } = req.body;
 
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
     const filter = {
-      store_id,
-      storeProfile_id,
+      store_id: store_id_req,
+      storeProfile_id: storeProfile_id_req,
     };
 
     if (startDate || endDate) {
@@ -248,6 +252,11 @@ const filterExpenses = async (req, res) => {
 const exportExpenses = async (req, res, next) => {
   try {
     const { startDate, endDate } = req.query;
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
     let query = {};
 
     if (startDate && endDate) {
@@ -257,7 +266,7 @@ const exportExpenses = async (req, res, next) => {
       };
     }
 
-    const expenses = await Expense.find(query)
+    const expenses = await Expense.find({ ...query, store_id: store_id_req, storeProfile_id: storeProfile_id_req })
       .populate("store_id", "storeName")
       .populate("storeProfile_id", "profileName")
       .lean();
@@ -309,7 +318,8 @@ const uploadExpenseExcelData = async (req, res) => {
     if (inserted.length >= 100) {
       return res.status(400).json({ error: "Expense count should be less than 100" });
     }
-
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
     for (const row of inserted) {
       const expense = new Expense({
         ...row,
@@ -317,6 +327,8 @@ const uploadExpenseExcelData = async (req, res) => {
           row.gstApplicable?.toString().toLowerCase() === "true",
         gstPercentage: row.gstPercentage ? Number(row.gstPercentage) : 0,   // NEW
         date: new Date(row.date),
+        store_id: store_id_req,
+        storeProfile_id: storeProfile_id_req,
       });
 
       await expense.save();

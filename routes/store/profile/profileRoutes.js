@@ -34,27 +34,27 @@ router.post(
 
 router.get(
   "/store-business-profile/findBy-id/:id",
-  common.tokenmiddleware,
+  businessCommonMiddleware,
   asyncHandler(findProfileById)
 );
  
 router.get(
   "/store-business-profile/find-all/:store_id",
-  common.tokenmiddleware,
+  businessCommonMiddleware,
   asyncHandler(findAllProfiles)
 );
 
 //delete profile
 router.delete(
   "/store-business-profile/delete/:id",
-  common.tokenmiddleware,
+  businessCommonMiddleware,
   asyncHandler(deleteProfileById)
 );
  
 //update proofile
 router.post(
   "/store-business-profile/update/:id",
-  common.tokenmiddleware,
+  businessCommonMiddleware,
   updateProfileImage,
   asyncHandler(updateProfile)
 );

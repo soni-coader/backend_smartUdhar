@@ -4,6 +4,7 @@ const Profile = require(path.join(__dirname, "../../../models/store/profile/prof
 
 const moment = require("moment-timezone");
 const logger = require("../../../logger");
+const storeModel = require("../../../models/store/auth/store");
 
 // Create Profile
 const createProfile = async (req, res) => {
@@ -102,7 +103,7 @@ const createProfile = async (req, res) => {
 // Update Profile
 const updateProfile = async (req, res) => {
   try {
-    const profileId = req.storeProfile_id;
+    const profileId = req.params.id;
     const profile = await Profile.findById(profileId);
 
     if (!profile) {
@@ -139,12 +140,10 @@ const updateProfile = async (req, res) => {
 
     updateData.updated_at = moment().tz("Asia/Kolkata").toDate();
     
-    // object one created cannot change store_id
-    const {store_id,...rest} = updateData;
-    // update req.store_id in profile
+    const {store_id,storeProfile_id,...rest} = updateData;
     
-    const updatedProfile = await Profile.findByIdAndUpdate(
-      profileId,
+    const updatedProfile = await Profile.findOneAndUpdate(
+      { _id: profileId, store_id: req.store_id, storeProfile_id: req.storeProfile_id },
       rest,
       { new: true, runValidators: true }
     );
@@ -214,19 +213,22 @@ const updateTodayAmount = async (req, res) => {
 };
 
 
-
-
 const findProfileById = async (req, res) => {
   try {
-    const profileId = req.storeProfile_id;
-    const profile = await Profile.findById(profileId);
-
+    const profileId = req.params.id;
+    // profileid and req.store_id should be checked if profile is associated
+    const profile = await Profile.findOne({
+      _id: profileId,
+      store_id: req.store_id
+    });
+    
     if (!profile) {
       return res.status(404).json({
         status: "failed",
         message: "Profile not found",
       });
-    } 
+    }
+    
     return res.status(200).json({
       status: "success",
       message: "Profile retrieved successfully",
@@ -298,16 +300,26 @@ const findAllProfiles = async (req, res) => {
 
 const deleteProfileById = async (req, res) => {
   try {
-    const profileId = req.storeProfile_id;
-    const profile = await Profile.findById(profileId);
-
+    const profileId = req.params.id;
+    const profile = await Profile.findOne({
+      _id: profileId,
+      store_id: req.store_id
+    });
+    
     if (!profile) {
       return res.status(404).json({
         status: "failed",
         message: "Profile not found",
       });
     }
- 
+
+    const store = await storeModel.findOne({_id: req.store_id});
+    // Before deleting profile check in store collection if storeProfile_id is same as profileId, if same then make it null 
+   
+    if (store.storeProfile_id?.toString() === profileId.toString()) {
+      store.storeProfile_id = null;
+      await store.save();
+    } 
     const deletedProfile = await Profile.findByIdAndDelete(profileId);
 
     if (!deletedProfile) {
@@ -324,6 +336,7 @@ const deleteProfileById = async (req, res) => {
     });
   } catch (error) {
     logger.error("Unable to delete profile", error);
+    console.log(error);
     return res.status(500).json({
       status: "error",
       message: "Internal server error",

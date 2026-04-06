@@ -1,18 +1,15 @@
 const path = require("path");
 
-const Invoice = require(path.join(
-  __dirname,
-  "../../../models/store/invoice/invoice"
-));
+const Invoice = require(
+  path.join(__dirname, "../../../models/store/invoice/invoice"),
+);
 
-const Product = require(path.join(
-  __dirname,
-  "../../../models/store/product/product"
-)); // Adjust path as needed
-const ProductHistory = require(path.join(
-  __dirname,
-  "../../../models/store/product/ProductHistory"
-)); // Adjust path as needed
+const Product = require(
+  path.join(__dirname, "../../../models/store/product/product"),
+); // Adjust path as needed
+const ProductHistory = require(
+  path.join(__dirname, "../../../models/store/product/ProductHistory"),
+); // Adjust path as needed
 
 const mongoose = require("mongoose");
 const ExcelJS = require("exceljs"); // Ensure you have exceljs installed for exporting to Excel
@@ -34,9 +31,10 @@ const createProduct = async (req, res) => {
       hsn_number,
       price_type,
       product_type,
-      store_id,
-      storeProfile_id,
     } = req.body;
+
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
 
     // Basic validation
     if (
@@ -72,7 +70,7 @@ const createProduct = async (req, res) => {
 
     const savedProduct = await newProduct.save();
 
-     // Save history
+    // Save history
     await ProductHistory.create({
       product_id: savedProduct._id,
       changes: {
@@ -93,7 +91,9 @@ const createProduct = async (req, res) => {
     });
   } catch (error) {
     logger.error("Error creating product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error });
+    res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -108,7 +108,7 @@ const updateProduct = async (req, res) => {
         .json({ success: false, message: "Invalid product ID" });
     }
 
-    const existingProduct = await Product.findById(_id);      
+    const existingProduct = await Product.findById(_id);
 
     if (!existingProduct) {
       return res
@@ -117,7 +117,10 @@ const updateProduct = async (req, res) => {
     }
 
     // store check
-    if(existingProduct.store_id != req.store_id){
+    if (
+      existingProduct.store_id != req.store_id &&
+      existingProduct.storeProfile_id != req.storeProfile_id
+    ) {
       return res.status(404).json({
         status: "failed",
         message: "authorized user",
@@ -139,8 +142,9 @@ const updateProduct = async (req, res) => {
       vendor_name: req.body?.vendor_name,
     });
 
+    const { store_id, storeProfile_id, ...rest } = req.body;
     // Now update the product
-    const updated = await Product.findByIdAndUpdate(id, req.body, {
+    const updated = await Product.findByIdAndUpdate(id, rest, {
       new: true,
     });
 
@@ -151,7 +155,9 @@ const updateProduct = async (req, res) => {
     });
   } catch (error) {
     logger.error("Error updating product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error });
+    res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -166,7 +172,11 @@ const getProductHistory = async (req, res) => {
         .json({ success: false, message: "Invalid product ID" });
     }
 
-    const history = await ProductHistory.find({ product_id: productId }) // Optional: populate updater info
+    const history = await ProductHistory.find({
+      product_id: productId,
+      store_id: req.store_id,
+      storeProfile_id: req.storeProfile_id,
+    }) // Optional: populate updater info
       .sort({ updated_at: -1 }); // Most recent first
 
     if (history.length === 0) {
@@ -183,7 +193,9 @@ const getProductHistory = async (req, res) => {
     });
   } catch (error) {
     logger.error("Error fetching product history:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error });
+    res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -232,10 +244,18 @@ const deleteProduct = async (req, res) => {
     }
 
     // 🗑 Delete Product History
-    await ProductHistory.deleteMany({ product_id: _id }).session(session);
+    await ProductHistory.deleteMany({
+      product_id: _id,
+      store_id: req.store_id,
+      storeProfile_id: req.storeProfile_id,
+    }).session(session);
 
-    // 🚮 Delete Product
-    await Product.findByIdAndDelete(_id).session(session);
+    // 🚮 Delete Product with store and storeProfile check
+    await Product.findOneAndDelete({
+      _id: _id,
+      store_id: req.store_id,
+      storeProfile_id: req.storeProfile_id,
+    }).session(session);
 
     // ✅ Commit transaction
     await session.commitTransaction();
@@ -245,7 +265,6 @@ const deleteProduct = async (req, res) => {
       success: true,
       message: "Product deleted successfully",
     });
-
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
@@ -274,8 +293,8 @@ const findProductById = async (req, res) => {
 
     const product = await Product.findById(_id);
 
-     // store check
-    if(product.store_id != req.store_id){
+    // store check
+    if (product.store_id != req.store_id && product.storeProfile_id != req.storeProfile_id) {
       return res.status(404).json({
         status: "failed",
         message: "authorized user",
@@ -291,27 +310,30 @@ const findProductById = async (req, res) => {
     res.status(200).json({ success: true, product });
   } catch (error) {
     logger.error("Error finding product:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error });
+    res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error", error });
   }
 };
 
 // Get All Products
 const getAllProducts = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
 
     // Support both query string and body, fallback to defaults
     const page = parseInt(req.query?.page) || 1;
     const limit = parseInt(req.query?.limit) || 10;
     const skip = (page - 1) * limit;
-    const product_type = req.query?.product_type || '';
+    const product_type = req.query?.product_type || "";
 
     // Build filter
     const filter = { store_id, storeProfile_id };
-    if(product_type){
+    if (product_type) {
       filter.product_type = product_type;
     }
-      
+
     // Optional date range filter
     if (req.query.startDate || req.query.endDate) {
       filter.created_at = {};
@@ -351,17 +373,12 @@ const getAllProducts = async (req, res) => {
   }
 };
 
-
 const searchProducts = async (req, res) => {
   try {
-    const { store_id, storeProfile_id, name, category } = req.query;
-
-    if (!store_id || !storeProfile_id) {
-      return res.status(400).json({
-        success: false,
-        message: "store_id and storeProfile_id are required",
-      });
-    }
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
+    const name = req.query?.name || "";
+    const category = req.query?.category || "";
 
     const query = {
       store_id,
@@ -371,10 +388,9 @@ const searchProducts = async (req, res) => {
     if (name) {
       query.$or = [
         { name: { $regex: name, $options: "iu" } },
-        { category: { $regex: name, $options: "iu" } },
+        { category: { $regex: category, $options: "iu" } },
       ];
     }
-   
 
     const products = await Product.find(query).sort({ createdAt: -1 });
 
@@ -385,7 +401,9 @@ const searchProducts = async (req, res) => {
     });
   } catch (error) {
     logger.error("Error searching products:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error", error });
+    res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error", error });
   }
 };
 
@@ -405,21 +423,34 @@ const uploadExcelData = async (req, res) => {
 
 const exportProductsToExcel = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     const { month, year } = req.query; // pass month & year as query params
 
     let filter = { store_id, storeProfile_id };
 
     if (month && year) {
       // Calculate start and end date of that month in IST
-      const startDate = moment.tz({ year, month: month - 1 }, "Asia/Kolkata").startOf("month").toDate();
-      const endDate = moment.tz({ year, month: month - 1 }, "Asia/Kolkata").endOf("month").toDate();
+      const startDate = moment
+        .tz({ year, month: month - 1 }, "Asia/Kolkata")
+        .startOf("month")
+        .toDate();
+      const endDate = moment
+        .tz({ year, month: month - 1 }, "Asia/Kolkata")
+        .endOf("month")
+        .toDate();
 
       filter.created_at = { $gte: startDate, $lte: endDate };
     } else if (year && !month) {
       // Filter by whole year
-      const startDate = moment.tz({ year }, "Asia/Kolkata").startOf("year").toDate();
-      const endDate = moment.tz({ year }, "Asia/Kolkata").endOf("year").toDate();
+      const startDate = moment
+        .tz({ year }, "Asia/Kolkata")
+        .startOf("year")
+        .toDate();
+      const endDate = moment
+        .tz({ year }, "Asia/Kolkata")
+        .endOf("year")
+        .toDate();
 
       filter.created_at = { $gte: startDate, $lte: endDate };
     }
@@ -447,14 +478,16 @@ const exportProductsToExcel = async (req, res) => {
     // Format created_at before adding rows
     const formattedProducts = products.map((p) => ({
       ...p,
-      created_at: moment(p.created_at).tz("Asia/Kolkata").format("DD-MM-YYYY HH:mm"),
+      created_at: moment(p.created_at)
+        .tz("Asia/Kolkata")
+        .format("DD-MM-YYYY HH:mm"),
     }));
 
     worksheet.addRows(formattedProducts);
 
     res.setHeader(
       "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
     res.setHeader("Content-Disposition", "attachment; filename=products.xlsx");
 
@@ -466,24 +499,36 @@ const exportProductsToExcel = async (req, res) => {
   }
 };
 
-
 const exportProductsToPDF = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     const { month, year } = req.query; // pass month & year as query params
 
     let filter = { store_id, storeProfile_id };
 
     if (month && year) {
       // Calculate start and end date of that month in IST
-      const startDate = moment.tz({ year, month: month - 1 }, "Asia/Kolkata").startOf("month").toDate();
-      const endDate = moment.tz({ year, month: month - 1 }, "Asia/Kolkata").endOf("month").toDate();
+      const startDate = moment
+        .tz({ year, month: month - 1 }, "Asia/Kolkata")
+        .startOf("month")
+        .toDate();
+      const endDate = moment
+        .tz({ year, month: month - 1 }, "Asia/Kolkata")
+        .endOf("month")
+        .toDate();
 
       filter.created_at = { $gte: startDate, $lte: endDate };
     } else if (year && !month) {
       // Filter by whole year
-      const startDate = moment.tz({ year }, "Asia/Kolkata").startOf("year").toDate();
-      const endDate = moment.tz({ year }, "Asia/Kolkata").endOf("year").toDate();
+      const startDate = moment
+        .tz({ year }, "Asia/Kolkata")
+        .startOf("year")
+        .toDate();
+      const endDate = moment
+        .tz({ year }, "Asia/Kolkata")
+        .endOf("year")
+        .toDate();
 
       filter.created_at = { $gte: startDate, $lte: endDate };
     }
@@ -579,7 +624,9 @@ const exportProductsToPDF = async (req, res) => {
     doc.end();
   } catch (error) {
     logger.error("PDF export failed:", error);
-    res.status(500).json({ message: "Failed to export products to PDF", error });
+    res
+      .status(500)
+      .json({ message: "Failed to export products to PDF", error });
   }
 };
 

@@ -6,7 +6,13 @@ const StoreBankDetail = require(path.join(__dirname, "../../../models/store/sett
 // Create Bank Detail
 const createBankDetail = async (req, res) => {
   try {
-    const bankDetail = new StoreBankDetail(req.body);
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
+    const {store_id, storeProfile_id, ...rest} = req.body;
+    const bankDetail = new StoreBankDetail({ store_id: store_id_req, storeProfile_id: storeProfile_id_req, ...rest }); 
 
     if (!bankDetail.store_id || !bankDetail.storeProfile_id) {
       return res.status(400).json({
@@ -36,7 +42,12 @@ const findBankDetailById = async (req, res) => {
     if (!common.isValidObjectId(id)) {
       return res.status(400).json({ status: "error", message: "Invalid ID" });
     }
-    const bankDetail = await StoreBankDetail.findById(id);
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
+    const bankDetail = await StoreBankDetail.findOne({ _id: id, store_id: store_id_req, storeProfile_id: storeProfile_id_req });
 
     if (!bankDetail) {
       return res.status(404).json({
@@ -59,11 +70,12 @@ const findBankDetailById = async (req, res) => {
 
 const findBankDetailByAll = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
-    if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
-      return res.status(400).json({ status: "error", message: "Invalid store ID or store profile ID" });
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
     }
-    const bankDetails = await StoreBankDetail.find({ store_id, storeProfile_id });
+    const bankDetails = await StoreBankDetail.find({ store_id: store_id_req, storeProfile_id: storeProfile_id_req });
 
     if (!bankDetails || bankDetails.length === 0) {
       return res.status(404).json({
@@ -90,9 +102,15 @@ const updateBankDetail = async (req, res) => {
     if (!common.isValidObjectId(id)) {
       return res.status(400).json({ status: "error", message: "Invalid ID" });
     }
-    const bankDetail = await StoreBankDetail.findByIdAndUpdate(
-      id,
-      req.body,
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
+    const {store_id, storeProfile_id, ...rest} = req.body;
+    const bankDetail = await StoreBankDetail.findOneAndUpdate(
+      { _id: id, store_id: store_id_req, storeProfile_id: storeProfile_id_req },
+      rest,
       { new: true, runValidators: true }
     );
 
@@ -123,7 +141,12 @@ const deleteBankDetailById = async (req, res) => {
     if (!common.isValidObjectId(id)) {
       return res.status(400).json({ status: "error", message: "Invalid ID" });
     }
-    const bankDetail = await StoreBankDetail.findByIdAndDelete(id);
+    const store_id_req = req.store_id;
+    const storeProfile_id_req = req.storeProfile_id;
+    if (!common.isValidObjectId(store_id_req) || !common.isValidObjectId(storeProfile_id_req)) {
+      return res.status(400).json({ success: false, message: "Invalid store ID or store profile ID" });
+    }
+    const bankDetail = await StoreBankDetail.findOneAndDelete({ _id: id, store_id: store_id_req, storeProfile_id: storeProfile_id_req });
 
     if (!bankDetail) {
       return res.status(404).json({

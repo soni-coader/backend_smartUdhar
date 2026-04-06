@@ -5,6 +5,7 @@ const mime = require("mime-types");
 const models = require("../utils/schemaMap");
 const { NodeClam } = require("clamscan");
 const logger = require("../logger");
+const mongoose = require("mongoose");
 
 module.exports = async function customerExcelParser(req, res, next) {
   try {
@@ -114,8 +115,14 @@ module.exports = async function customerExcelParser(req, res, next) {
       });
 
     // ✅ Add store info
-    const store_id = req.body.store_id;
-    const storeProfile_id = req.body.storeProfile_id;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
+    if (!store_id || !mongoose.Types.ObjectId.isValid(store_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store_id" });
+    }
+    if (!storeProfile_id || !mongoose.Types.ObjectId.isValid(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid storeProfile_id" });
+    }
     const enrichedData = normalizedData.map((r) => ({
       ...r,
       store_id,

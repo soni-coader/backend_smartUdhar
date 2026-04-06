@@ -32,18 +32,12 @@ exports.tokenmiddleware = async (req, res, next) => {
     if (!store) {
       return res.status(401).send("unauthorized - user not found");
     }
+
     let storeProfile_id = null;
     if(store.storeProfile_id) {
       storeProfile_id = store.storeProfile_id;
     }else{
-      storeProfile_id = await StoreProfile.find({store_id: store._id});      
-      if(storeProfile_id.length === 1){
-        storeProfile_id = storeProfile_id[0]._id;
-      }else if(storeProfile_id.length > 1){
-        return res.status(401).send("unauthorized - activate profile first");
-      }else{
-        return res.status(400).send("unauthorized - no store profile found");
-      }
+        return res.status(403).send("unauthorized - no activate profile found");      
     }
 
     // const fingerprint = req.headers["x-device-fingerprint"];

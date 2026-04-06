@@ -12,8 +12,8 @@ const Invoice = require(path.join(
 // Dashboard Export
 const fetchReports = async (req, res) => {
     try {
-        const store_id = req.params.store_id;
-        const storeProfile_id = req.params.storeProfile_id;
+        const store_id = req.store_id;
+        const storeProfile_id = req.storeProfile_id;
         if (!common.isValidObjectId(store_id) || !common.isValidObjectId(storeProfile_id)) {
             return res.status(400).json({
                 success: false,

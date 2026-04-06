@@ -32,7 +32,9 @@ function getLastNFrameStartDatesFromDate(n, fromDate) {
 // GET /snapshot/:store_id/:storeProfile_id/:customer_id
 // Optional: ?date=... (YYYY-MM-DD) — is date ko include karke last 6 months. Na diya to aaj se last 6.
 async function fetchSnapshot(req, res) {
-  const { store_id, storeProfile_id, customer_id, date } = req.params || {};
+  const { customer_id, date } = req.params || {};
+  const store_id = req.store_id;
+  const storeProfile_id = req.storeProfile_id;
   const queryDate = parseDateOrNull(req.query?.date) || parseDateOrNull(date);
 
   if (!customer_id || !store_id || !storeProfile_id) {
@@ -67,7 +69,9 @@ async function fetchSnapshot(req, res) {
 
 // GET shop-score/snapshot/:store_id/:storeProfile_id — us date ko include karke last 6 months
 async function fetchShopSnapshot(req, res) {
-  const { store_id, storeProfile_id, date } = req.params || {};
+  const {   date } = req.params || {};
+  const store_id = req.store_id;
+  const storeProfile_id = req.storeProfile_id;
   const queryDate = parseDateOrNull(req.query?.date) || parseDateOrNull(date);
 
   if (!store_id || !storeProfile_id) {

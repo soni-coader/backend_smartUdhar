@@ -31,12 +31,11 @@ const createCustomer = async (req, res) => {
       aadharCardNumber,
       panNumber,
       companyName,
-      gstNumber,
-      store_id,
-      storeProfile_id,
+      gstNumber, 
     } = req.body;
 
-
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     // Define required fields
     const requiredFields = {
       name,
@@ -47,7 +46,7 @@ const createCustomer = async (req, res) => {
 
     // Find missing fields
     const missingFields = Object.entries(requiredFields)
-      .filter(([key, value]) => !value || value.trim() === "")
+      .filter(([key, value]) => !value || value === "")
       .map(([key]) => key);
 
     if (missingFields.length > 0) {
@@ -98,6 +97,7 @@ const createCustomer = async (req, res) => {
     });
   } catch (error) {
     logger.error("Unable to create customer", error);
+    console.log(error);
     return res
       .status(500)
       .json({ success: false, message: "Internal Server Error" });
@@ -124,12 +124,13 @@ const updateCustomer = async (req, res) => {
         .json({ success: false, message: "Customer not found" });
     }
 
-    const { _id: __, customId: ___, ...updateFields } = req.body;
+    const { _id: __, customId: ___,store_id,storeProfile_id, ...updateFields } = req.body;
+ 
 
-    const updatedCustomer = await Customer.findByIdAndUpdate(
-      _id,
+    const updatedCustomer = await Customer.findOneAndUpdate(
+      { _id: _id, store_id: req.store_id, storeProfile_id: req.storeProfile_id },
       updateFields,
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     // Sync vendorScore ONLY if changed
@@ -171,6 +172,15 @@ const deleteCustomer = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(_id)) {
       return res.status(400).json({ success: false, message: "Invalid _id" });
     }
+    // check if customer is associated with any store
+    const customer = await Customer.findById(_id);
+    if (!customer) {
+      return res.status(404).json({ success: false, message: "Customer not found" });
+    }
+    console.log(customer.store_id, req.store_id);
+    if (customer.store_id.toString() !== req.store_id.toString()) {
+      return res.status(400).json({ success: false, message: "Warning: malicious activity detected" });
+    }
 
       // 🔍 Check if any invoice contains this product
     const invoiceWithProduct = await Invoice.findOne({
@@ -181,7 +191,7 @@ const deleteCustomer = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: `Cannot delete this product. It is linked to one or more invoices (e.g., Invoice ID: ${invoiceWithProduct.invoiceId}). Please remove or replace it from those invoices first.`,
-
+        
         invoiceId: invoiceWithProduct.invoiceId,
       });
     }
@@ -210,12 +220,22 @@ const findCustomerById = async (req, res) => {
   try {
     const { id } = req.params;
     const _id = id;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     // Discard customId if passed as a query or param (defensive)
     if (!mongoose.Types.ObjectId.isValid(_id)) {
       return res.status(400).json({ success: false, message: "Invalid _id" });
     }
 
-    const customer = await Customer.findById(_id);
+    if (!store_id || !mongoose.Types.ObjectId.isValid(store_id)) {
+      return res.status(400).json({ success: false, message: "Invalid store_id" });
+    }
+
+    if (!storeProfile_id || !mongoose.Types.ObjectId.isValid(storeProfile_id)) {
+      return res.status(400).json({ success: false, message: "Invalid storeProfile_id" });
+    }
+    
+    const customer = await Customer.findOne({_id: _id, store_id: store_id, storeProfile_id: storeProfile_id});
 
     if (!customer) {
       return res
@@ -235,7 +255,8 @@ const getAllCustomers = async (req, res) => {
   try {
     const page = parseInt(req.query?.page) || 1;
     const limit = parseInt(req.query?.limit) || 10; // Defaults: page 1, limit 10
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
 
     const skip = (page - 1) * limit;
 
@@ -313,7 +334,8 @@ const uploadExcelData = async (req, res) => {
 };
 
 const exportCustomersToExcel = async (req, res) => {
-  const { store_id, storeProfile_id } = req.params;
+  const store_id = req.store_id;
+  const storeProfile_id = req.storeProfile_id;
 
   try {
     const customers = await Customer.find({ store_id, storeProfile_id }).lean();
@@ -378,7 +400,8 @@ const exportCustomersToExcel = async (req, res) => {
 
 const searchCustomer = async (req, res) => {
   try {
-    const { store_id, storeProfile_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     const { name, mobile } = req.query;
 
     if ((!name || !name.trim()) && (!mobile || !mobile.trim())) {

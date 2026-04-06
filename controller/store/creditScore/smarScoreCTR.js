@@ -1249,7 +1249,9 @@ async function calculateAllCustomersSmartScore() {
 // API endpoint (optional - for manual trigger or single customer)
 async function calculateRawSmartScore(req, res) {
   try {
-    const { customer_id, store_id, storeProfile_id } = req.params;
+    const { customer_id } = req.params;
+    const store_id = req.store_id;
+    const storeProfile_id = req.storeProfile_id;
     
     const result = await calculateSmartScoreForCustomer(customer_id, store_id, storeProfile_id);
     
