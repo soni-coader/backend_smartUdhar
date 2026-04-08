@@ -2,7 +2,7 @@ const axios = require("axios");
 const logger = require("../logger");
 
 const AUTH_KEY = process.env.MSG91_AUTHKEY;
-const INTEGRATED_NUMBER = process.env.INTEGRATED_NUMBER || "919270711877";
+const INTEGRATED_NUMBER = process.env.INTEGRATED_NUMBER || "919322611669";
 const URL = "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/";
 
 const normalizeMobile = (m) => {
@@ -28,9 +28,9 @@ module.exports = async function sendWhatsappWelcome(mobiles) {
         messaging_product: "whatsapp",
         type: "template",
         template: {
-          name: "welcome_message",
+          name: "welcome",
           language: { code: "en", policy: "deterministic" },
-          namespace: "cd1531dc_397c_4274_8913_18231373bd86",
+          namespace: "a55af303_c8d7_4966_81e3_1cda7462c1a5",
           to_and_components: [
             {
               to: list,

@@ -69,7 +69,7 @@ async function fetchSnapshot(req, res) {
 
 // GET shop-score/snapshot/:store_id/:storeProfile_id — us date ko include karke last 6 months
 async function fetchShopSnapshot(req, res) {
-  const {   date } = req.params || {};
+  const { date } = req.params || {};
   const store_id = req.store_id;
   const storeProfile_id = req.storeProfile_id;
   const queryDate = parseDateOrNull(req.query?.date) || parseDateOrNull(date);

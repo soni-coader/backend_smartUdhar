@@ -1094,10 +1094,18 @@ async function shopOwnerReviewScore(customer, prevSnap, prevUdhar) {
 
 // Calculate smart score for a single customer (used by cron job)
 async function calculateSmartScoreForCustomer(customer_id, store_id, storeProfile_id) {
+  
+  // check if smart score snap shot is present for the customer for the current month, then store in logger and do console.log and skip this operation
+  const checkSnapShot = await SmartScoreSnapShot.findOne({ customerId: customer_id, store_id, storeProfile_id, month: prevFrame.startDate });
+  if (checkSnapShot) {
+    logger.info(`Smart score snap shot is present for the customer ${customer_id} for the current month, skipping this operation`);
+    console.log(`Smart score snap shot is present for the customer ${customer_id} for the current month, skipping this operation`);
+    return null;
+  }
   const prevSnap = await SmartScoreSnapShot
     .findOne({ customerId: customer_id, store_id, storeProfile_id })
     .sort({ createdAt: -1 });
-
+console.log(" store_id,",  store_id,);
   const customer = await Customer.findOne({
     _id: customer_id,
     store_id,
@@ -1163,26 +1171,20 @@ async function calculateSmartScoreForCustomer(customer_id, store_id, storeProfil
 
   const SmartScore = 300 + Math.min(rawSmartScore, 600);
 
-  // Save SmartScoreSnapShot (one entry per month per customer)
-  await SmartScoreSnapShot.findOneAndUpdate(
-    {
-      customerId: customer_id,
-      store_id,
-      storeProfile_id,
-      month: prevFrame.startDate,
-    },
-    {
-      $set: {
-        timelyScore: timely.finalScore,
-        frequencyScore: frequency.finalScore,
-        ratioScore: ratio.finalScore,
-        durationScore: duration.finalScore,
-        reviewScore: review.finalScore,
-        totalSmartScore: SmartScore,
-      },
-    },
-    { upsert: true, new: true }
-  );
+  // insert smart score snap shot for the customer for the current month
+  await SmartScoreSnapShot.create({
+    customerId: customer_id,
+    store_id,
+    storeProfile_id,
+    month: prevFrame.startDate,
+    timelyScore: timely.finalScore,
+    frequencyScore: frequency.finalScore,
+    ratioScore: ratio.finalScore,
+    durationScore: duration.finalScore,
+    reviewScore: review.finalScore,
+    totalSmartScore: SmartScore,
+  });
+
 
   // shop score would be addition of each customer's smart score per month, shop score = customer1.smartScore + customer2.smartScore + ... + customerN.smartScore divided by customer count
   await ShopScoreSnapShot.findOneAndUpdate(

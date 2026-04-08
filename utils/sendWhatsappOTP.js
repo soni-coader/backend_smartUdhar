@@ -23,9 +23,9 @@ module.exports = async function sendWhatsappOTP(mobile, otp) {
         messaging_product: "whatsapp",
         type: "template",
         template: {
-          name: "otp_verification",
+          name: "whatsapp_otp",
           language: { code: "en", policy: "deterministic" },
-          namespace: "cd1531dc_397c_4274_8913_18231373bd86",
+          namespace: "a55af303_c8d7_4966_81e3_1cda7462c1a5",
           to_and_components: [
             {
               to: [mobile],
